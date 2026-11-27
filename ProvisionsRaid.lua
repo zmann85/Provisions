@@ -346,6 +346,8 @@ local function showMenu(owner, title, entries, vertical)
     menu:Show()
 end
 
+R.showMenu = showMenu -- the poison bar uses the same menu
+
 local function presetMenu(owner, vertical)
     local entries = {}
     for _, p in ipairs(PRESETS) do

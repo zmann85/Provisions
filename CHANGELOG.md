@@ -1,5 +1,11 @@
 # Provisions
 
+## v1.8
+- New for rogues: the poison bar. Two buttons, main hand and off hand, each showing the poison it will use, how many you carry and the time left on that weapon. Click to apply the poison, right-click to pick a different one.
+- Automatic pick: your best Instant Poison on the main hand and your best Deadly Poison on the off hand. A poison you picked yourself falls back to another rank of the same poison when you run out.
+- A button pulses orange when you carry the poison but that weapon has nothing on it.
+- Settings: a Poisons page in the Raid bar tab (show, glow, lock, grow direction), and `/prov poisons` (lock, unlock, show, hide, auto).
+
 ## v1.7
 - New: the raid bar. A bar for your own raid buffs (flasks, elixirs, buff food, juju, world buffs, scrolls, weapon oils and stones), a separate list for each character.
 - New: the raid stims bar. A second bar for short-use items you only need on certain fights (protection potions, Free Action, Stoneshield...). It works the same way and has its own position and settings.

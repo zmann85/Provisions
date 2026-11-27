@@ -576,6 +576,11 @@ local OPTIONS = {
     { kind = "stimsGlow",  label = "Glow",              desc = "Active (default): a steady green frame and the time left while the stim is up. Missing: pulses orange in raids when it isn't." },
     { kind = "stimsLock",  label = "Position",          desc = "Unlock to drag the bar and drop new items on it, then lock it to use them. Alt + click unlocks it too." },
     { kind = "stimsGrow",  label = "Grow direction",    desc = "Icon size is shared with the item bar (Item bar tab)." },
+    { header = "POISONS", sub = 3 }, -- third page of the Raid bar tab
+    { kind = "poisonShow", label = "Poison bar",        desc = "Rogues only. Two buttons, main hand and off hand: click to apply the poison, right-click to pick a different one. Automatic picks your best Instant (main hand) and Deadly (off hand) Poison." },
+    { kind = "poisonGlow", label = "Glow when missing", desc = "Pulses orange when you carry the poison but that weapon has nothing on it." },
+    { kind = "poisonLock", label = "Position",          desc = "Unlock to drag the bar, then lock it to use it. Alt + click unlocks it too." },
+    { kind = "poisonGrow", label = "Grow direction",    desc = "Icon size is shared with the item bar (Item bar tab)." },
 }
 
 local BAR_ITEMS = {
@@ -742,7 +747,7 @@ local function buildPanel()
 
     -- tabs: one per section heading in OPTIONS
     local TAB_NAMES = { "Item order", "Options", "Item bar", "Raid bar" }
-    local SUBS = { [3] = { "Appearance", "Behaviour" }, [4] = { "Raid bar", "Raid stims" } } -- tabs with two pages
+    local SUBS = { [3] = { "Appearance", "Behaviour" }, [4] = { "Raid bar", "Raid stims", "Poisons" } } -- tabs with pages
     local activeTab = (ProvisionsDB and ProvisionsDB.tab) or 1
     local activeSubs = { [3] = (ProvisionsDB and ProvisionsDB.subTab) or 1, [4] = (ProvisionsDB and ProvisionsDB.subTab4) or 1 }
     if activeTab > #TAB_NAMES then activeTab = 1 end
@@ -768,8 +773,10 @@ local function buildPanel()
     local subBar = CreateFrame("Frame", nil, panel)
     subBar:SetHeight(SEG_H + 12)
     local subs = {}
-    for t, name in ipairs(SUBS[3]) do
-        local b = segment(subBar, name)
+    local maxPages = 0
+    for _, names in pairs(SUBS) do maxPages = math.max(maxPages, #names) end
+    for t = 1, maxPages do
+        local b = segment(subBar, "")
         b:SetSize(110, SEG_H)
         if t == 1 then b:SetPoint("TOPLEFT", subBar, "TOPLEFT", 0, -6)
         else b:SetPoint("LEFT", subs[t - 1], "RIGHT", -1, 0) end
@@ -965,7 +972,14 @@ local function buildPanel()
         else
         -- two-way switch: item order for item rows, combined/separate for the food & drink mode row
         local choices, get, set
-        if opt.kind and (opt.kind:find("^raid") or opt.kind:find("^stims")) then
+        if opt.kind and opt.kind:find("^poison") then
+            if opt.kind == "poisonShow" then choices = { { "Show", true }, { "Hide", false } }
+            elseif opt.kind == "poisonGlow" then choices = { { "On", true }, { "Off", false } }
+            elseif opt.kind == "poisonLock" then choices = { { "Locked", true }, { "Unlocked", false } }
+            else choices = { { "Right", "RIGHT" }, { "Left", "LEFT" }, { "Up", "UP" }, { "Down", "DOWN" } } end
+            get = function() return NS.poisons and NS.poisons.get(opt.kind) end
+            set = function(v) if NS.poisons then NS.poisons.set(opt.kind, v) end end
+        elseif opt.kind and (opt.kind:find("^raid") or opt.kind:find("^stims")) then
             local what = opt.kind:gsub("^raid", ""):gsub("^stims", "")
             if what == "Show" then choices = { { "Always", "always" }, { "In raid", "raid" }, { "Hide", "hide" } }
             elseif what == "Glow" then choices = { { "Both", "both" }, { "Missing", "missing" }, { "Active", "active" }, { "Off", "off" } }
@@ -1101,7 +1115,11 @@ local function buildPanel()
             subBar:ClearAllPoints()
             subBar:SetPoint("TOPLEFT", div, "BOTTOMLEFT", 0, -2)
             subBar:SetPoint("RIGHT", panel, "RIGHT", -PAD, 0)
-            for t, b in ipairs(subs) do b.text:SetText(names[t] or ""); b:SetActive(t == activeSub) end
+            for t, b in ipairs(subs) do
+                b.text:SetText(names[t] or "")
+                b:SetShown(names[t] ~= nil)
+                b:SetActive(t == activeSub)
+            end
             last = subBar
         end
         for _, r in ipairs(panel.rows) do
@@ -1757,7 +1775,8 @@ local function resetBar()
     db.point, db.pos = nil, nil
     if bar then bar:ClearAllPoints(); bar:SetPoint("CENTER", UIParent, "CENTER", 0, 0) end
     if NS.raid then NS.raid.resetPosition() end
-    print("|cff33ff99Provisions|r item bar, raid bar and raid stims bar moved back to the centre of the screen")
+    if NS.poisons then NS.poisons.resetPosition() end
+    print("|cff33ff99Provisions|r all Provisions bars moved back to the centre of the screen")
 end
 
 
@@ -1866,6 +1885,10 @@ SLASH_PROVISIONS3 = "/eatdrink" -- old command still works
 SlashCmdList.PROVISIONS = function(input)
     local P = "|cff33ff99Provisions|r "
     local first, raidArgs = (input or ""):match("^%s*(%S*)%s*(.-)%s*$")
+    if first and (first:lower() == "poisons" or first:lower() == "poison") then
+        if NS.poisons then NS.poisons.slash(raidArgs) end
+        return
+    end
     if first and (first:lower() == "raid" or first:lower() == "stims") then
         if NS.raid then NS.raid.slash(first:lower(), raidArgs) end
         return
@@ -1922,7 +1945,7 @@ SlashCmdList.PROVISIONS = function(input)
         print(P .. "current order: food " .. getOrder("food") .. ", potions " .. getOrder("potions")
             .. ", bandage " .. getOrder("bandage") .. ", healthstone " .. getOrder("healthstone") .. ", rune " .. getOrder("rune") .. ", buff food " .. getOrder("bufffood"))
     elseif cmd ~= "info" then
-        print(P .. "/prov = settings window, /prov info = current picks, /prov minimap = show/hide button, /prov raid, /prov stims = raid bar and raid stims commands, /prov resetbar = move all bars back to the centre, /prov reset = factory reset (shared settings + this character), /prov order <group> <high|low>")
+        print(P .. "/prov = settings window, /prov info = current picks, /prov minimap = show/hide button, /prov raid, /prov stims = raid bar and raid stims commands, /prov poisons = poison bar (rogues), /prov resetbar = move all bars back to the centre, /prov reset = factory reset (shared settings + this character), /prov order <group> <high|low>")
         return
     end
     update()
