@@ -292,12 +292,42 @@ local function notReady(itemID)
     return nil, nil, nil, true
 end
 
+-- WoW Forever made many plain dishes "Nutritious" (Well Fed: stats + XP from kills), so the shipped table
+-- can say "no buff" for food that has one. Such food gets one look at its tooltip for "well fed", using the
+-- game's own (translated) name of the Well Fed buff, so this works in any client language.
+local wellFedText
+local function tooltipSaysWellFed(bag, slot)
+    if not (bag and slot) then return nil end
+    if not wellFedText then
+        local name = (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(19705))
+            or (GetSpellInfo and (GetSpellInfo(19705))) or "Well Fed"
+        wellFedText = name:lower()
+    end
+    local lines = tooltipLines(bag, slot)
+    local hasUse = false
+    for _, line in ipairs(lines or {}) do
+        if isUse(line) then hasUse = true end
+        local l = line:lower()
+        if l:find(wellFedText, 1, true) or l:find("well fed", 1, true) then return true end
+    end
+    if not hasUse then return nil end -- its "Use:" text hasn't loaded yet: ask again next scan
+    return false
+end
+local function checkWellFed(info, bag, slot)
+    if info.kind ~= "food" or info.buff or info.wellFedChecked then return end
+    local says = tooltipSaysWellFed(bag, slot)
+    if says == nil then return end
+    info.wellFedChecked = true
+    if says then info.buff = true end
+end
+
 -- Sorts an item into a category. Returns kind, health, mana, notReady, conjured, buff.
 local classify
 function classify(bag, slot, itemID)
     local cached = infoCache[itemID]
     if cached == false then return end
     if cached then -- already known: only the level / First Aid checks can change
+        checkWellFed(cached, bag, slot)
         if (cached.minLevel or 0) > UnitLevel("player") then return end
         if cached.kind == "bandage" and cached.skillNeeded then
             local rank = firstAidRank()

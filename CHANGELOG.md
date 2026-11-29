@@ -4,6 +4,7 @@
 - New for rogues: the poison bar. Two buttons, main hand and off hand, each showing the poison it will use, how many you carry and the time left on that weapon. Click to apply the poison, right-click to pick a different one.
 - Automatic pick: your best Instant Poison on the main hand and your best Deadly Poison on the off hand. A poison you picked yourself falls back to another rank of the same poison when you run out.
 - A button pulses orange when you carry the poison but that weapon has nothing on it.
+- Fix: dishes that WoW Forever made "Nutritious" (Well Fed with +5% experience), like Boiled Clams, now count as buff food. Provisions' item table had them as plain food; it now also checks a dish's tooltip for Well Fed, in any client language.
 - Settings: a Poisons page in the Raid bar tab (show, glow, lock, grow direction), and `/prov poisons` (lock, unlock, show, hide, auto).
 
 ## v1.7
