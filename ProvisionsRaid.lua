@@ -61,7 +61,7 @@ known("none", 12662, 20520, 13446, 13444,
     10646, 18641, 260817, 260816)                                          -- sapper charge, dynamite, grenades
 -- WoW Forever items
 known("buff", 250341, 247755, 250329, 287972, 12217,                       -- Gr. Mageblood, Minor Force, Phalanx, Rumsey Dark, Dragonbreath
-    250068, 250069, 250070, 250071, 250072, 13935, 20452, 21023)           -- raid foods (Well Fed)
+    250068, 250069, 250070, 250071, 250072, 250081, 13935, 20452, 21023)   -- raid foods (Well Fed), 250081 Clam Linguine
 known("stim", 250937, 250955, 250954, 9224, 287976)                        -- Spellblasting, slaying/purging potions, Free Action
 
 ---------------------------------------------------------------- presets
@@ -101,34 +101,27 @@ local PRESETS = {
         },
     },
 }
--- From the GoldSense "THIS CHARACTER" raid stock list (Raidnight Ghaan, December 2026), without the entries
--- switched off there and without mana potions and runes (main item bar). Where the list has "A / B",
--- only A gets the orange glow when missing, so the bar doesn't nag about the alternative you don't carry.
+-- From the GoldSense "THIS CHARACTER" raid stock list on Raidnight Ghaan (December 2026): of each line the
+-- items you actually carry (or the first one, for a line not stocked yet), without the lines switched off
+-- in GoldSense and without mana potions and runes (main item bar). Clam Linguine isn't on the GoldSense
+-- food line but is the raid food you carry, so it's here too.
 PRESETS[#PRESETS + 1] = {
     key = "raidday", name = "Prot Paladin raid day (GoldSense)", short = "Raid day",
-    note = "Everything on your GoldSense raid stock list for this character, split into lasting buffs and fight stims.",
+    note = "Your GoldSense raid stock for Raidnight Ghaan: what you carry from each line, split into lasting buffs and fight stims.",
     raid = {
-        13510,  -- Flask of the Titans
+        13510,  -- Flask of the Titans (not stocked yet)
         13452,  -- Elixir of the Mongoose
-        12460,  -- Juju Might
-        12820,  -- Winterfall Firewater (alternative to Juju Might)
+        12820,  -- Winterfall Firewater
         13454,  -- Greater Arcane Elixir
         250341, -- Greater Mageblood Elixir
         247755, -- Elixir of Minor Force
         21546,  -- Elixir of Holy Power
         250329, -- Elixir of the Phalanx
-        21023,  -- Dirge's Kickin' Chimaerok Chops
-        250068, -- Savory Turtle Stew
-        20452,  -- Smoked Desert Dumplings
+        250081, -- Clam Linguine
         13935,  -- Baked Salmon
-        250069, -- Flank au Poivre
-        250070, -- Bear Bruscitti
-        250071, -- Steaming Stag Steak
-        250072, -- Swiftstrike Steak
         12217,  -- Dragonbreath Chili
         9088,   -- Gift of Arthas
         21151,  -- Rumsey Rum Black Label
-        287972, -- Rumsey Rum Dark (alternative)
         3824,   -- Shadow Oil (main hand)
         3829,   -- Frost Oil (alternative)
         20750,  -- Wizard Oil (just in case)
@@ -137,14 +130,11 @@ PRESETS[#PRESETS + 1] = {
         13455,  -- Greater Stoneshield Potion
         250937, -- Major Spellblasting Potion
         5634,   -- Free Action Potion
-        287976, -- Free Action Potion (WoW Forever)
         250955, -- Potion of Beast Slaying
         9224,   -- Potion of Demon Slaying
         250954, -- Potion of Elemental Purging
-        10646,  -- Goblin Sapper Charge
-        18641,  -- Dense Dynamite
-        260817, -- EZ-Thro bomb
-        260816, -- EZ-Thro Thorium Grenade
+        10646,  -- Goblin Sapper Charge (not stocked yet)
+        18641,  -- Dense Dynamite (not stocked yet)
         13458,  -- Greater Nature Protection Potion
         6052,   -- Nature Protection Potion
         13459,  -- Greater Shadow Protection Potion
@@ -153,13 +143,9 @@ PRESETS[#PRESETS + 1] = {
         13456,  -- Greater Frost Protection Potion
         13461,  -- Greater Arcane Protection Potion
     },
-    -- no orange "missing" glow for the alternatives (all foods share one Well Fed buff, so one glows for all)
+    -- no orange "missing" glow for the alternatives (both foods share one Well Fed buff, so one glows for both)
     opts = {
-        [12820] = { remind = false }, [287972] = { remind = false }, [3829] = { remind = false },
-        [20750] = { remind = false }, [287976] = { remind = false },
-        [250068] = { remind = false }, [20452] = { remind = false }, [13935] = { remind = false },
-        [250069] = { remind = false }, [250070] = { remind = false }, [250071] = { remind = false },
-        [250072] = { remind = false },
+        [3829] = { remind = false }, [20750] = { remind = false }, [13935] = { remind = false },
     },
 }
 
