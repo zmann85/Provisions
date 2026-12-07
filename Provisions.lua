@@ -66,12 +66,14 @@ local tip -- fallback scanning tooltip
 
 -- Drinks are only used by characters that have a mana bar (checked live, so any class/race
 -- combination works). Warriors and rogues never have one.
-local NO_MANA = { WARRIOR = true, ROGUE = true }
+-- Does this character have a mana bar? Asked from the mana pool itself, not the class name: on WoW Forever
+-- a character's class name doesn't always match what it plays (a "Warrior" played as a protection paladin).
+local NO_MANA = { WARRIOR = true, ROGUE = true } -- only a fallback when the power API is missing
 local function usesMana()
-    local _, class = UnitClass("player")
-    if NO_MANA[class] then return false end
     local manaType = (Enum and Enum.PowerType and Enum.PowerType.Mana) or 0
-    return (UnitPowerMax("player", manaType) or 0) > 0
+    if UnitPowerMax then return (UnitPowerMax("player", manaType) or 0) > 0 end
+    local _, class = UnitClass("player")
+    return not NO_MANA[class]
 end
 
 local function bagSlots(bag)

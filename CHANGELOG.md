@@ -8,6 +8,7 @@
 - Raid bars: items that fill the same slot share one icon. Right-click it to pick which one it uses, or leave it on Automatic (the first one you carry). Slots: weapon oil / stone, flask, Juju Might / Winterfall Firewater, Rumsey Rum, Zanza, Free Action Potion, Mageblood, Arcane elixir, Agility elixir, and one per protection school (Greater and normal potions share it). Dropping an item onto a bar puts it in its slot; existing lists are converted on login.
 - Raid bars: buff food stays on the main item bar's Buff food button and no longer goes on the raid bars (existing entries are taken off with a note in chat). Dragonbreath Chili stays, since it works on top of Well Fed.
 - New preset "Prot Paladin raid day (GoldSense)": the raid stock you carry on raid day, for the raid bar and raid stims bar, including the new WoW Forever elixirs and potions.
+- Fix: drink, mana potion and rune buttons show for every character that has a mana bar. Provisions used to go by the class name, which on WoW Forever doesn't always match what a character plays.
 - Settings: a Poisons page in the Raid bar tab (show, glow, lock, grow direction), and `/prov poisons` (lock, unlock, show, hide, auto).
 
 ## v1.7
