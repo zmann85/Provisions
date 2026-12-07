@@ -1424,6 +1424,35 @@ makeSlot = function(i, it, secure)
     slot.count = slot:CreateFontString(nil, "OVERLAY")
     slot.count:SetFont(FONT, 12, "OUTLINE")
     slot.count:SetPoint("BOTTOMRIGHT", -2, 2)
+    if it[1] == "bufffood" then
+        -- green frame and time left while you're Well Fed (same look as an active buff on the raid bars)
+        local g = CreateFrame("Frame", nil, slot)
+        g:SetPoint("TOPLEFT", -3, 3); g:SetPoint("BOTTOMRIGHT", 3, -3)
+        g:SetFrameLevel(slot:GetFrameLevel() + 2)
+        local function edge(p1, p2, w, h)
+            local t = g:CreateTexture(nil, "OVERLAY")
+            t:SetColorTexture(ar, ag, ab, 1)
+            t:SetPoint(p1); t:SetPoint(p2)
+            if w then t:SetWidth(w) else t:SetHeight(h) end
+        end
+        edge("TOPLEFT", "TOPRIGHT", nil, 3); edge("BOTTOMLEFT", "BOTTOMRIGHT", nil, 3)
+        edge("TOPLEFT", "BOTTOMLEFT", 3); edge("TOPRIGHT", "BOTTOMRIGHT", 3)
+        g.halo = g:CreateTexture(nil, "BACKGROUND")
+        g.halo:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+        g.halo:SetBlendMode("ADD")
+        g.halo:SetVertexColor(ar, ag, ab, 1)
+        g.halo:SetPoint("CENTER", slot, "CENTER", 0, 0)
+        local wash = g:CreateTexture(nil, "ARTWORK")
+        wash:SetPoint("TOPLEFT", 4, -4); wash:SetPoint("BOTTOMRIGHT", -4, 4)
+        wash:SetBlendMode("ADD")
+        wash:SetColorTexture(ar, ag, ab, 0.15)
+        g:SetAlpha(0)
+        slot.fedGlow = g
+        slot.fedTime = g:CreateFontString(nil, "OVERLAY")
+        slot.fedTime:SetFont(FONT, 11, "OUTLINE")
+        slot.fedTime:SetPoint("TOP", slot, "TOP", 0, -2)
+        slot.fedTime:SetTextColor(1, 0.9, 0.5)
+    end
     slot:SetScript("OnEnter", function(self)
         self.edges:SetColor(ar, ag, ab, 1)
         if not (tooltipBesideFlyout and tooltipBesideFlyout(self)) then GameTooltip:SetOwner(self, "ANCHOR_TOP") end
@@ -2033,4 +2062,77 @@ NS.openSettings = function(tab, sub)
 end
 NS.refreshBarToggles = function()
     if bar and bar.toggles then for _, b in ipairs(bar.toggles.buttons) do b:Refresh() end end
+end
+
+---------------------------------------------------------------- Buff food button: are you Well Fed?
+-- Read from your buffs, by the game's own (translated) name of Well Fed. On this client buffs are secret
+-- during combat: then the last reading is kept, and a Well Fed that runs out mid-fight counts as gone.
+do
+    local fed = { on = false, exp = 0 }
+    local fedName
+    local isSecret = _G.issecretvalue or function() return false end
+    local function canRead()
+        if InCombatLockdown() then return false end
+        if C_Secrets and C_Secrets.ShouldAurasBeSecret then
+            local ok, res = pcall(C_Secrets.ShouldAurasBeSecret)
+            if ok and res == true then return false end
+        end
+        return true
+    end
+    local function scan()
+        fedName = fedName or (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(19705))
+            or (GetSpellInfo and (GetSpellInfo(19705))) or "Well Fed"
+        for i = 1, 40 do
+            local n, e
+            if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+                local a = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
+                if not a then break end
+                n, e = a.name, a.expirationTime
+            else
+                local _
+                n, _, _, _, _, e = UnitBuff("player", i)
+                if not n then break end
+            end
+            if isSecret(n) or isSecret(e) then error("secret") end
+            if n == fedName then return true, e or 0 end
+        end
+        return false, 0
+    end
+    local function fmt(left)
+        if left >= 60 then return math.floor(left / 60 + 0.5) .. "m" end
+        return math.floor(left) .. "s"
+    end
+    local function show()
+        if not bar then return end
+        local now = GetTime()
+        local on = fed.on and not (fed.exp > 0 and fed.exp < now)
+        for _, set in ipairs({ bar.slots or {}, bar.sslots or {} }) do
+            for _, slot in ipairs(set) do
+                if slot.fedGlow then
+                    slot.fedGlow:SetAlpha(on and 1 or 0)
+                    local w = slot:GetWidth() or 32
+                    slot.fedGlow.halo:SetSize(w * 1.9, w * 1.9)
+                    if on and fed.exp > 0 then
+                        local left = fed.exp - now
+                        slot.fedTime:SetText(left > 0 and fmt(left) or "")
+                        if left < 120 then slot.fedTime:SetTextColor(1, 0.35, 0.3) else slot.fedTime:SetTextColor(1, 0.9, 0.5) end
+                    else
+                        slot.fedTime:SetText("")
+                    end
+                end
+            end
+        end
+    end
+    local function update()
+        if canRead() then
+            local ok, on, exp = pcall(scan)
+            if ok then fed.on, fed.exp = on, exp end
+        end
+        pcall(show)
+    end
+    local f = CreateFrame("Frame")
+    f:SetScript("OnEvent", update)
+    pcall(f.RegisterUnitEvent, f, "UNIT_AURA", "player")
+    for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "BAG_UPDATE_DELAYED" }) do pcall(f.RegisterEvent, f, e) end
+    C_Timer.NewTicker(1, function() if fed.on then pcall(show) end end) -- count the minutes down
 end

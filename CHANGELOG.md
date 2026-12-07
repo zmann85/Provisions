@@ -11,6 +11,7 @@
 - Fix: drink, mana potion and rune buttons show for every character that has a mana bar. Provisions used to go by the class name, which on WoW Forever doesn't always match what a character plays.
 - Fix: items in the reagent bag are found too. Dark Runes go there on their own on newer clients, so the Rune button stayed empty.
 - Raid bar and raid stims bar each have their own icon size (Raid bar tab). Until you change it, a bar follows the item bar's icon size.
+- The Buff food button glows green and shows the time left while you're Well Fed.
 - Settings: a Poisons page in the Raid bar tab (show, glow, lock, grow direction), and `/prov poisons` (lock, unlock, show, hide, auto).
 
 ## v1.7
