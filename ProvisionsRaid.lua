@@ -117,6 +117,7 @@ PRESETS[#PRESETS + 1] = {
         247755, -- Elixir of Minor Force
         21546,  -- Elixir of Holy Power
         250329, -- Elixir of the Phalanx
+        8411,   -- Lung Juice Cocktail (Blasted Lands, +25 Stamina; not on the GoldSense list)
         12217,  -- Dragonbreath Chili
         9088,   -- Gift of Arthas
         21151,  -- Rumsey Rum Black Label
