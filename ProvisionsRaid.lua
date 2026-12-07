@@ -85,7 +85,9 @@ PRESETS[#PRESETS + 1] = {
         247755, -- Elixir of Minor Force
         21546,  -- Elixir of Holy Power
         250329, -- Elixir of the Phalanx
-        8411,   -- Lung Juice Cocktail (Blasted Lands, +25 Stamina; not on the GoldSense list)
+        8411,   -- Lung Juice Cocktail (Blasted Lands, +25 Stamina)  } Blasted Lands buffs,
+        8410,   -- R.O.I.D.S. (Blasted Lands, +25 Strength)          } not on the
+        8412,   -- Ground Scorpok Assay (Blasted Lands, +25 Agility) } GoldSense list
         12217,  -- Dragonbreath Chili
         9088,   -- Gift of Arthas
         21151,  -- Rumsey Rum Black Label
