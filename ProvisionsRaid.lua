@@ -1005,7 +1005,7 @@ local function newBar(cfg)
         end
         if not bar then buildBar() end
         normalize()
-        local size = iconSize()
+        local size = b.iconSize or iconSize() -- own size, else the item bar's
         local grow = b.grow or "RIGHT"
         local c = charDB()
         local items = c.items
@@ -1159,6 +1159,7 @@ local function newBar(cfg)
     function B.get(what)
         local b = db()
         if what == "Show" then return b.show
+        elseif what == "Size" then return b.iconSize or iconSize()
         elseif what == "Glow" then return b.glow
         elseif what == "Lock" then return b.locked
         elseif what == "Grow" then return b.grow end
@@ -1167,7 +1168,11 @@ local function newBar(cfg)
         local b = db()
         if what == "Glow" then b.glow = v; R.visualsAll(); return end
         if not changeAllowed(label) then return end
-        if what == "Show" then if v ~= "hide" then b.lastShow = v end b.show = v
+        if what == "Size" then
+            v = math.max(20, math.min(56, math.floor((tonumber(v) or 32) + 0.5)))
+            if b.iconSize == v then return end
+            b.iconSize = v
+        elseif what == "Show" then if v ~= "hide" then b.lastShow = v end b.show = v
         elseif what == "Lock" then b.locked = v
         elseif what == "Grow" then
             if b.grow == v then return end
@@ -1304,7 +1309,7 @@ function R.askPreset(key)
 end
 
 ---------------------------------------------------------------- settings (used by the settings window)
--- keys: raidShow, raidGlow, raidLock, raidGrow, stimsShow, stimsGlow, stimsLock, stimsGrow
+-- keys: raidShow, raidGlow, raidLock, raidGrow, raidSize, stimsShow, stimsGlow, stimsLock, stimsGrow, stimsSize
 local function split(key)
     local which, what = key:match("^(raid)(%u%a*)$")
     if not which then which, what = key:match("^(stims)(%u%a*)$") end

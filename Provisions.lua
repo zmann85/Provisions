@@ -606,13 +606,15 @@ local OPTIONS = {
     { kind = "raidShow",   label = "Raid bar",          desc = "Your own raid buffs (flasks, elixirs, food, juju...), a list per character. Drag an item from your bags onto the bar to add it; right-click an icon for its options." },
     { kind = "raidGlow",   label = "Glow",              desc = "Missing: pulses orange when you carry the item but its buff isn't on you (in raids). Active: a steady green frame while the buff is up." },
     { kind = "raidLock",   label = "Position",          desc = "Unlock to drag the bar and drop new items on it, then lock it to use them. Alt + click unlocks it too." },
-    { kind = "raidGrow",   label = "Grow direction",    desc = "Icon size is shared with the item bar (Item bar tab)." },
+    { kind = "raidGrow",   label = "Grow direction",    desc = "Which way the bar grows from where you placed it." },
+    { kind = "raidSize",   label = "Icon size",         desc = "Size of the raid bar's icons. Until you move this, it follows the item bar's icon size." },
     { kind = "raidPreset", label = "Presets",           desc = "Fills this character's raid bar and raid stims bar with a ready-made list. You choose whether to add what's missing or replace your lists." },
     { header = "RAID STIMS", sub = 2 }, -- second page of the Raid bar tab
     { kind = "stimsShow",  label = "Raid stims bar",    desc = "Short-use items for certain fights: protection potions, Free Action, Stoneshield... Drag items onto it just like the raid bar." },
     { kind = "stimsGlow",  label = "Glow",              desc = "Active (default): a steady green frame and the time left while the stim is up. Missing: pulses orange in raids when it isn't." },
     { kind = "stimsLock",  label = "Position",          desc = "Unlock to drag the bar and drop new items on it, then lock it to use them. Alt + click unlocks it too." },
-    { kind = "stimsGrow",  label = "Grow direction",    desc = "Icon size is shared with the item bar (Item bar tab)." },
+    { kind = "stimsGrow",  label = "Grow direction",    desc = "Which way the bar grows from where you placed it." },
+    { kind = "stimsSize",  label = "Icon size",         desc = "Size of the raid stims bar's icons. Until you move this, it follows the item bar's icon size." },
     { header = "POISONS", sub = 3 }, -- third page of the Raid bar tab
     { kind = "poisonShow", label = "Poison bar",        desc = "Rogues only. Two buttons, main hand and off hand: click to apply the poison, right-click to pick a different one. Automatic picks your best Instant (main hand) and Deadly (off hand) Poison." },
     { kind = "poisonGlow", label = "Glow when missing", desc = "Pulses orange when you carry the poison but that weapon has nothing on it." },
@@ -911,7 +913,21 @@ local function buildPanel()
         sub:SetWordWrap(true)
         if sub.SetMaxLines then sub:SetMaxLines(2) end
 
+        if opt.kind == "barSize" or opt.kind == "raidSize" or opt.kind == "stimsSize" then
+        -- icon size slider: the item bar's, or one of the raid bars' own
+        local getSize, setSize
         if opt.kind == "barSize" then
+            getSize = function() return barDB().iconSize end
+            setSize = function(v)
+                if not barChangeAllowed() then return end
+                barDB().iconSize = v
+                safeBarRefresh()
+                if NS.raid then NS.raid.refreshAll() end -- raid bars without a size of their own follow it
+            end
+        else
+            getSize = function() return (NS.raid and NS.raid.get(opt.kind)) or barDB().iconSize end
+            setSize = function(v) if NS.raid then NS.raid.set(opt.kind, v) end end
+        end
         local MIN, MAX = 20, 56
         local val = row:CreateFontString(nil, "OVERLAY")
         val:SetFont(FONT, 13, "")
@@ -947,14 +963,12 @@ local function buildPanel()
             v = math.floor(v / 2 + 0.5) * 2
             show(v)
             if updating then return end
-            if not barChangeAllowed() then return end
-            barDB().iconSize = v
-            safeBarRefresh()
+            setSize(v)
         end)
         sub:ClearAllPoints()
         sub:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -(8 + SEG_H + 8 + 16 + 6))
         function row:Refresh()
-            local v = barDB().iconSize
+            local v = getSize()
             updating = true
             slider:SetValue(v)
             updating = false
