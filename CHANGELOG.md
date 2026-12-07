@@ -5,6 +5,7 @@
 - Automatic pick: your best Instant Poison on the main hand and your best Deadly Poison on the off hand. A poison you picked yourself falls back to another rank of the same poison when you run out.
 - A button pulses orange when you carry the poison but that weapon has nothing on it.
 - Fix: dishes that WoW Forever made "Nutritious" (Well Fed with +5% experience), like Boiled Clams, now count as buff food. Provisions' item table had them as plain food; it now also checks a dish's tooltip for Well Fed, in any client language.
+- New preset "Prot Paladin raid day (GoldSense)": your GoldSense raid stock list for the raid bar and raid stims bar, including the new WoW Forever elixirs, foods and potions. Alternatives (e.g. Juju Might / Winterfall Firewater) only glow orange for the first one.
 - Settings: a Poisons page in the Raid bar tab (show, glow, lock, grow direction), and `/prov poisons` (lock, unlock, show, hide, auto).
 
 ## v1.7
