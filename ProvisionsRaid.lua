@@ -67,47 +67,15 @@ known("stim", 250937, 250955, 250954, 9224, 287976)                        -- Sp
 ---------------------------------------------------------------- presets
 -- Ready-made lists for both bars. Loading one adds what you don't have yet (or replaces your lists).
 -- Your own options per item (glow, hand) are kept.
-local PRESETS = {
-    {
-        key = "protpaladin", name = "Protection Paladin", short = "Prot Paladin",
-        note = "Tank: armor, stamina and avoidance, threat from strength and spell damage, mana for Holy Shield and Consecration.",
-        raid = {
-            13510, -- Flask of the Titans
-            13445, -- Elixir of Superior Defense
-            3825,  -- Elixir of Fortitude
-            13452, -- Elixir of the Mongoose
-            13454, -- Greater Arcane Elixir
-            20007, -- Mageblood Potion
-            21151, -- Rumsey Rum Black Label
-            20079, -- Spirit of Zanza
-            12451, -- Juju Power (does not stack with Elixir of Giants, so Giants is left out)
-            12820, -- Winterfall Firewater
-            8412,  -- Ground Scorpok Assay
-            8410,  -- R.O.I.D.S.
-            9088,  -- Gift of Arthas
-            10305, -- Scroll of Protection IV
-            10310, -- Scroll of Strength IV
-            20749, -- Brilliant Wizard Oil (main hand)
-        },
-        stims = {
-            13455, -- Greater Stoneshield Potion
-            5634,  -- Free Action Potion
-            13457, -- Greater Fire Protection Potion
-            13459, -- Greater Shadow Protection Potion
-            13458, -- Greater Nature Protection Potion
-            13456, -- Greater Frost Protection Potion
-            13461, -- Greater Arcane Protection Potion
-        },
-    },
-}
+local PRESETS = {}
 -- From the GoldSense "THIS CHARACTER" raid stock list on Raidnight Ghaan (December 2026): of each line the
 -- items you actually carry (or the first one, for a line not stocked yet), without the lines switched off
 -- in GoldSense, without mana potions and runes and without buff food (all on the main item bar; Dragonbreath
 -- Chili stays, it works on top of Well Fed). Items that share a slot (oils, protection schools) become one
 -- selectable icon when loaded.
 PRESETS[#PRESETS + 1] = {
-    key = "raidday", name = "Prot Paladin raid day (GoldSense)", short = "Raid day",
-    note = "Your GoldSense raid stock for Raidnight Ghaan: what you carry from each line, split into lasting buffs and fight stims.",
+    key = "protpaladin", name = "Protection Paladin", short = "Prot Paladin",
+    note = "Tank raid day: what you carry from your GoldSense raid stock, split into lasting buffs and fight stims.",
     raid = {
         13510,  -- Flask of the Titans (not stocked yet)
         13452,  -- Elixir of the Mongoose
