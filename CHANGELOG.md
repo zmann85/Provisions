@@ -9,6 +9,7 @@
 - Raid bars: buff food stays on the main item bar's Buff food button and no longer goes on the raid bars (existing entries are taken off with a note in chat). Dragonbreath Chili stays, since it works on top of Well Fed.
 - New preset "Prot Paladin raid day (GoldSense)": the raid stock you carry on raid day, for the raid bar and raid stims bar, including the new WoW Forever elixirs and potions.
 - Fix: drink, mana potion and rune buttons show for every character that has a mana bar. Provisions used to go by the class name, which on WoW Forever doesn't always match what a character plays.
+- Fix: items in the reagent bag are found too. Dark Runes go there on their own on newer clients, so the Rune button stayed empty.
 - Settings: a Poisons page in the Raid bar tab (show, glow, lock, grow direction), and `/prov poisons` (lock, unlock, show, hide, auto).
 
 ## v1.7

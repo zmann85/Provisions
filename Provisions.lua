@@ -76,6 +76,11 @@ local function usesMana()
     return not NO_MANA[class]
 end
 
+-- Last bag to scan: the backpack (0), the four bags, and on newer clients the reagent bag (5), where
+-- reagent-type items such as Dark Rune go on their own.
+local LAST_BAG = NUM_TOTAL_EQUIPPED_BAG_SLOTS
+    or ((NUM_BAG_SLOTS or 4) + (NUM_REAGENTBAG_SLOTS or ((Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag) and 1 or 0)))
+
 local function bagSlots(bag)
     if C_Container and C_Container.GetContainerNumSlots then return C_Container.GetContainerNumSlots(bag) end
     return GetContainerNumSlots(bag)
@@ -402,7 +407,7 @@ local function findBest()
         or (UnitOnTaxi and UnitOnTaxi("player"))
         or (HasFullControl and not HasFullControl())
     local uncached = false
-    for bag = 0, (NUM_BAG_SLOTS or 4) do
+    for bag = 0, LAST_BAG do
         for slot = 1, (bagSlots(bag) or 0) do
             local itemID, count = bagItem(bag, slot)
             if itemID then
@@ -1938,7 +1943,7 @@ SlashCmdList.PROVISIONS = function(input)
         -- one line per item in your bags: what Provisions thinks it is
         print(P .. "items in your bags (level " .. UnitLevel("player") .. ", mana " .. tostring(usesMana()) .. "):")
         local seen = {}
-        for bag = 0, (NUM_BAG_SLOTS or 4) do
+        for bag = 0, LAST_BAG do
             for slot = 1, (bagSlots(bag) or 0) do
                 local id = bagItem(bag, slot)
                 if id and not seen[id] then
@@ -1957,8 +1962,8 @@ SlashCmdList.PROVISIONS = function(input)
                     for _, line in ipairs(tooltipLines(bag, slot)) do if isUse(line) then hasUse = true end end
                     local usable = (not IsUsableItem) or IsUsableItem(id)
                     if classID == 0 or c then
-                        print(string.format("  %s [%d] class %s/%s lvl %s: %s, Use-line %s, usable %s",
-                            name or "?", id, tostring(classID), tostring(subClassID), tostring(minLevel),
+                        print(string.format("  %s [%d] bag %d, class %s/%s lvl %s: %s, Use-line %s, usable %s",
+                            name or "?", id, bag, tostring(classID), tostring(subClassID), tostring(minLevel),
                             state, hasUse and "yes" or "NO", tostring(usable)))
                     end
                 end

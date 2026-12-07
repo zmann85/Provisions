@@ -50,7 +50,9 @@ end
 local function scanBags()
     wipe(inBags)
     if not (bagSlots and bagItemID) then return end
-    for bag = 0, (NUM_BAG_SLOTS or 4) do
+    local last = NUM_TOTAL_EQUIPPED_BAG_SLOTS
+        or ((NUM_BAG_SLOTS or 4) + (NUM_REAGENTBAG_SLOTS or ((Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag) and 1 or 0)))
+    for bag = 0, last do
         for slot = 1, (bagSlots(bag) or 0) do
             local id = bagItemID(bag, slot)
             if id and inBags[id] == nil and isPoison(id) then
