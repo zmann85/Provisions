@@ -610,7 +610,8 @@ local OPTIONS = {
     { kind = "raidSize",   label = "Icon size",         desc = "Size of the raid bar's icons. Until you move this, it follows the item bar's icon size." },
     { kind = "raidPreset", label = "Presets",           desc = "Fills this character's raid bar and raid stims bar with a ready-made list. You choose whether to add what's missing or replace your lists." },
     { header = "RAID STIMS", sub = 2 }, -- second page of the Raid bar tab
-    { kind = "stimsShow",  label = "Raid stims bar",    desc = "Short-use items for certain fights: protection potions, Free Action, Stoneshield... Drag items onto it just like the raid bar." },
+    { kind = "stimsShow",  label = "Raid stims bar",    desc = "Fixed slots for fight items: potions (they all share one cooldown), a sapper charge and a bomb. Right-click a slot to pick its item." },
+    { kind = "stimsPotions", label = "Potion slots",    desc = "One is enough for the shared potion cooldown; a second or third keeps other potions one click away." },
     { kind = "stimsGlow",  label = "Glow",              desc = "Active (default): a steady green frame and the time left while the stim is up. Missing: pulses orange in raids when it isn't." },
     { kind = "stimsLock",  label = "Position",          desc = "Unlock to drag the bar and drop new items on it, then lock it to use them. Alt + click unlocks it too." },
     { kind = "stimsGrow",  label = "Grow direction",    desc = "Which way the bar grows from where you placed it." },
@@ -1033,6 +1034,7 @@ local function buildPanel()
         elseif opt.kind and (opt.kind:find("^raid") or opt.kind:find("^stims")) then
             local what = opt.kind:gsub("^raid", ""):gsub("^stims", "")
             if what == "Show" then choices = { { "Always", "always" }, { "In raid", "raid" }, { "Hide", "hide" } }
+            elseif what == "Potions" then choices = { { "1", 1 }, { "2", 2 }, { "3", 3 } }
             elseif what == "Glow" then choices = { { "Both", "both" }, { "Missing", "missing" }, { "Active", "active" }, { "Off", "off" } }
             elseif what == "Lock" then choices = { { "Locked", true }, { "Unlocked", false } }
             else choices = { { "Right", "RIGHT" }, { "Left", "LEFT" }, { "Up", "UP" }, { "Down", "DOWN" } } end
@@ -2060,6 +2062,9 @@ NS.openSettings = function(tab, sub)
     if not (panel and panel:IsShown()) then togglePanel() end
     if tab and panel and panel.selectTab then panel.selectTab(tab, sub) end
 end
+-- macros for other bars (the raid stims slots): same helper and body as the item bar's
+NS.setMacro = setMacro
+NS.macroBody = function(id, what) return simpleBody(id and { id = id } or nil, what) end
 NS.refreshBarToggles = function()
     if bar and bar.toggles then for _, b in ipairs(bar.toggles.buttons) do b:Refresh() end end
 end

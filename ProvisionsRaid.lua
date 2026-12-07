@@ -95,22 +95,12 @@ PRESETS[#PRESETS + 1] = {
         3829,   -- Frost Oil       } right-click to pick
         20750,  -- Wizard Oil      }
     },
-    stims = {
-        13455,  -- Greater Stoneshield Potion
-        250937, -- Major Spellblasting Potion
-        5634,   -- Free Action Potion
-        250955, -- Potion of Beast Slaying
-        9224,   -- Potion of Demon Slaying
-        250954, -- Potion of Elemental Purging
-        10646,  -- Goblin Sapper Charge (not stocked yet)
-        18641,  -- Dense Dynamite (not stocked yet)
-        13458,  -- Greater Nature Protection Potion
-        6052,   -- Nature Protection Potion
-        13459,  -- Greater Shadow Protection Potion
-        6048,   -- Shadow Protection Potion
-        13457,  -- Greater Fire Protection Potion
-        13456,  -- Greater Frost Protection Potion
-        13461,  -- Greater Arcane Protection Potion
+    -- raid stims bar: fixed slots. All potions share one cooldown, so: the tank's potion, a sapper, a bomb.
+    -- Extra potion slots and the other potions (protection, slaying, Free Action...) are a right-click away.
+    stimPicks = {
+        ["s:potion1"] = 13455, -- Greater Stoneshield Potion
+        ["s:sapper"]  = 10646, -- Goblin Sapper Charge
+        ["s:bomb"]    = 18641, -- Dense Dynamite
     },
 }
 
@@ -359,6 +349,72 @@ local function isFood(id)
     return false
 end
 
+---------------------------------------------------------------- stims bar: fixed slots
+-- All potions share one cooldown, so the stims bar is a few fixed slots: 1-3 potion slots, a sapper slot and
+-- a bomb slot. Each slot uses the item you picked for it (right-click), else the first one you carry.
+local STIM_POTIONS = { -- Automatic order for the potion slots
+    13455, 5634, 287976, 250937, 20008, 3387, 9030, 13442, 2459, 250955, 9224, 250954,
+    13457, 13456, 13458, 13459, 13461, 13460, 6049, 6050, 6052, 6048, 6051,
+}
+local SAPPERS = { 10646 }
+local BOMBS = { 18641, 260817, 260816, 15993, 10562, 10586, 16005, 10514, 4390, 10507 }
+local STIM_POTION_SET, SAPPER_SET, BOMB_SET = {}, {}, {}
+for _, id in ipairs(STIM_POTIONS) do STIM_POTION_SET[id] = true end
+for _, id in ipairs(SAPPERS) do SAPPER_SET[id] = true end
+for _, id in ipairs(BOMBS) do BOMB_SET[id] = true end
+local STIM_LABEL = { potion = "Potion", sapper = "Sapper charge", bomb = "Bomb" }
+
+local function bagItemIDs() -- distinct items in your bags, reagent bag included
+    local last = NUM_TOTAL_EQUIPPED_BAG_SLOTS
+        or ((NUM_BAG_SLOTS or 4) + (NUM_REAGENTBAG_SLOTS or ((Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag) and 1 or 0)))
+    local slotsOf = (C_Container and C_Container.GetContainerNumSlots) or _G.GetContainerNumSlots
+    local idAt = (C_Container and C_Container.GetContainerItemID) or _G.GetContainerItemID
+    local list, seen = {}, {}
+    if not (slotsOf and idAt) then return list end
+    for bag = 0, last do
+        for slot = 1, (slotsOf(bag) or 0) do
+            local id = idAt(bag, slot)
+            if id and not seen[id] then seen[id] = true; list[#list + 1] = id end
+        end
+    end
+    return list
+end
+local function classOf(id)
+    if not GetItemInfoInstant then return nil end
+    local classID, subClassID = select(6, GetItemInfoInstant(id))
+    return classID, subClassID
+end
+local function isStimPotion(id)
+    if STIM_POTION_SET[id] then return true end
+    if RUNES[id] then return false end
+    if NS.ITEMS and NS.ITEMS:find("\n" .. id .. "=p,", 1, true) then return false end -- healing/mana: main bar
+    local c, sub = classOf(id)
+    return c == 0 and sub == 1 -- Potion
+end
+local function isBomb(id)
+    if BOMB_SET[id] then return true end
+    if SAPPER_SET[id] then return false end
+    local c, sub = classOf(id)
+    return c == 7 and sub == 2 -- Explosives
+end
+local function stimKind(entry) return type(entry) == "string" and entry:match("^s:(%a+)") or nil end
+local function stimCandidates(kind) -- known ones first (in order), then others from your bags
+    local list, seen = {}, {}
+    local function add(id) if not seen[id] then seen[id] = true; list[#list + 1] = id end end
+    local base = (kind == "sapper" and SAPPERS) or (kind == "bomb" and BOMBS) or STIM_POTIONS
+    for _, id in ipairs(base) do add(id) end
+    for _, id in ipairs(bagItemIDs()) do
+        if (kind == "potion" and isStimPotion(id)) or (kind == "bomb" and isBomb(id))
+            or (kind == "sapper" and SAPPER_SET[id]) then add(id) end
+    end
+    return list
+end
+local function stimKindOf(id) -- which kind of stims slot an item fits, if any
+    if SAPPER_SET[id] then return "sapper" end
+    if isBomb(id) then return "bomb" end
+    if isStimPotion(id) then return "potion" end
+end
+
 ---------------------------------------------------------------- look (shared with the rest of Provisions)
 local BAR_GAP = 4
 local MISSING = { 1, 0.55, 0.15 } -- pulsing orange: carry it, buff not on you
@@ -472,6 +528,108 @@ end
 
 R.showMenu = showMenu -- the poison bar uses the same menu
 
+-- icon picker (like the item bar's right-click list): Auto at the slot, then one icon per item, opening
+-- away from the bar. onPick(id or nil for Auto).
+local picker
+local function openPicker(owner, ids, current, size, vertical, onPick)
+    if picker and picker:IsShown() and picker.owner == owner then picker:Hide(); return end
+    local ar, ag, ab = accent()
+    if not picker then
+        picker = CreateFrame("Frame", "ProvisionsStimPicker", UIParent)
+        picker:SetFrameStrata("DIALOG")
+        picker:SetClampedToScreen(true)
+        picker:EnableMouse(true)
+        tinsert(UISpecialFrames, "ProvisionsStimPicker")
+        local bg = picker:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints()
+        bg:SetColorTexture(0.077, 0.068, 0.058, 0.95)
+        addEdges(picker, 1, 1, 1, 0.2)
+        picker.buttons = {}
+        local away, tick = 0, 0
+        picker:SetScript("OnUpdate", function(self, dt)
+            tick = tick + dt
+            if tick < 0.1 then return end
+            local step = tick; tick = 0
+            local over = self:IsMouseOver() or (self.owner and self.owner:IsVisible() and self.owner:IsMouseOver())
+            if over then away = 0 else away = away + step; if away > 1.2 then self:Hide() end end
+        end)
+        picker:SetScript("OnHide", function() away, tick = 0, 0 end)
+    end
+    GameTooltip:Hide()
+    local FONT = fontPath()
+    local gap = 4
+    local entries = { false } -- false = Auto
+    for _, id in ipairs(ids) do entries[#entries + 1] = id end
+    for i, id in ipairs(entries) do
+        local b = picker.buttons[i]
+        if not b then
+            b = CreateFrame("Button", nil, picker)
+            b.tex = b:CreateTexture(nil, "ARTWORK")
+            b.tex:SetPoint("TOPLEFT", 1, -1); b.tex:SetPoint("BOTTOMRIGHT", -1, 1)
+            b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            b.edges = addEdges(b, 1, 1, 1, 0.2, "OVERLAY")
+            b.count = b:CreateFontString(nil, "OVERLAY")
+            b.count:SetPoint("BOTTOMRIGHT", -2, 2)
+            b.label = b:CreateFontString(nil, "OVERLAY")
+            b.label:SetPoint("CENTER")
+            b:SetScript("OnEnter", function(self)
+                self.edges:SetColor(ar, ag, ab, 1)
+                GameTooltip:SetOwner(self, picker.vertical and "ANCHOR_BOTTOM" or "ANCHOR_RIGHT")
+                if self.itemID and GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.itemID)
+                else
+                    GameTooltip:AddLine("Auto")
+                    GameTooltip:AddLine("The first one you carry that no other slot uses.", 0.8, 0.8, 0.8, true)
+                end
+                GameTooltip:Show()
+            end)
+            b:SetScript("OnLeave", function(self)
+                if self.current then self.edges:SetColor(ar, ag, ab, 1) else self.edges:SetColor(1, 1, 1, 0.2) end
+                GameTooltip:Hide()
+            end)
+            b:SetScript("OnClick", function(self)
+                picker:Hide()
+                GameTooltip:Hide()
+                if picker.onPick then picker.onPick(self.itemID) end
+            end)
+            picker.buttons[i] = b
+        end
+        b:SetSize(size, size)
+        b:ClearAllPoints()
+        local off = gap + (i - 1) * (size + gap)
+        if vertical then b:SetPoint("LEFT", picker, "LEFT", off, 0)
+        else b:SetPoint("BOTTOM", picker, "BOTTOM", 0, off) end
+        b.count:SetFont(FONT, math.max(9, math.floor(size * 0.38)), "OUTLINE")
+        b.label:SetFont(FONT, math.max(9, math.floor(size * 0.34)), "OUTLINE")
+        if id then
+            b.itemID = id
+            b.tex:SetTexture(itemIcon(id))
+            b.count:SetText(itemCount(id))
+            b.label:SetText("")
+        else
+            b.itemID = nil
+            b.tex:SetColorTexture(0.075, 0.113, 0.141, 1)
+            b.count:SetText("")
+            b.label:SetText("Auto")
+            b.label:SetTextColor(ar, ag, ab, 1)
+        end
+        b.current = (id or nil) == current
+        if b.current then b.edges:SetColor(ar, ag, ab, 1) else b.edges:SetColor(1, 1, 1, 0.2) end
+        b:Show()
+    end
+    for i = #entries + 1, #picker.buttons do picker.buttons[i]:Hide() end
+    local length = gap + #entries * (size + gap)
+    picker:ClearAllPoints()
+    if vertical then
+        picker:SetSize(length, size + gap * 2)
+        picker:SetPoint("LEFT", owner, "RIGHT", 4, 0)
+    else
+        picker:SetSize(size + gap * 2, length)
+        picker:SetPoint("BOTTOM", owner, "TOP", 0, 4)
+    end
+    picker.owner, picker.onPick, picker.vertical = owner, onPick, vertical
+    picker:Show()
+end
+
 local function presetMenu(owner, vertical)
     local entries = {}
     for _, p in ipairs(PRESETS) do
@@ -525,6 +683,72 @@ local function newBar(cfg)
         return true
     end
     local function weaponSlot(id) local o = charDB().opts[id]; return (o and o.offhand) and 17 or 16 end
+
+    -- fixed-slot bar (stims): the slots, and which item each uses now
+    local function fixedEntries()
+        local n = math.max(1, math.min(3, charDB().potionSlots or 1))
+        local list = {}
+        for i = 1, n do list[#list + 1] = "s:potion" .. i end
+        list[#list + 1] = "s:sapper"
+        list[#list + 1] = "s:bomb"
+        return list
+    end
+    local function resolveFixed()
+        local c = charDB()
+        local out, used = {}, {}
+        local entries = fixedEntries()
+        for _, e in ipairs(entries) do -- your picks you carry come first
+            local p = c.opts[e] and c.opts[e].pick
+            if p and itemCount(p) > 0 then out[e] = p; used[p] = true end
+        end
+        for _, e in ipairs(entries) do -- the rest: first one you carry that no other slot uses
+            if not out[e] then
+                local found
+                for _, id in ipairs(stimCandidates(stimKind(e):gsub("%d+$", ""))) do
+                    if itemCount(id) > 0 and not used[id] then found = id; break end
+                end
+                if found then used[found] = true end
+                out[e] = found or (c.opts[e] and c.opts[e].pick) or nil
+            end
+        end
+        return out
+    end
+    local function slotKind(entry) return (stimKind(entry) or ""):gsub("%d+$", "") end -- potion / sapper / bomb
+    -- each stims slot has a macro that uses what the slot shows (like the item bar's macros)
+    local MACRO_OF = { ["s:potion1"] = "StimPotion", ["s:potion2"] = "StimPotion2", ["s:potion3"] = "StimPotion3",
+                       ["s:sapper"] = "StimSapper", ["s:bomb"] = "StimBomb" }
+    local function updateMacros(resolved)
+        if not (cfg.fixed and NS.setMacro and NS.macroBody) or InCombatLockdown() then return end
+        local shown = {}
+        for _, e in ipairs(fixedEntries()) do shown[e] = true end
+        local created = {}
+        for e, name in pairs(MACRO_OF) do
+            local what = (STIM_LABEL[slotKind(e)] or "item"):lower()
+            -- slots you use get their macro; switched-off potion slots only keep an existing one up to date
+            if NS.setMacro(name, NS.macroBody(resolved[e], what), shown[e] and true or false) then created[#created + 1] = name end
+        end
+        if #created > 0 then
+            table.sort(created)
+            out("created macro(s) " .. table.concat(created, ", ") .. ". Shift + drag a raid stims slot onto your action bars to place its macro (they're also in /macro).")
+        end
+    end
+    -- an item for a slot: dropped on it, or /prov stims add (first fitting slot)
+    local function putInSlot(entry, id)
+        local kind = stimKindOf(id)
+        if not kind or (entry and slotKind(entry) ~= kind) then
+            out(itemName(id) .. " doesn't fit " .. (entry and ("the " .. STIM_LABEL[slotKind(entry)]:lower() .. " slot") or "the raid stims bar")
+                .. ": it takes potions, sapper charges and bombs")
+            return
+        end
+        if not entry then
+            for _, e in ipairs(fixedEntries()) do
+                if slotKind(e) == kind then entry = entry or e end
+            end
+        end
+        itemOpts(entry).pick = id
+        out(itemName(id) .. " is now on the raid stims bar (" .. STIM_LABEL[kind]:lower() .. " slot)")
+        R.refreshAll()
+    end
     B.weaponSlot, B.reminds = weaponSlot, reminds
     local function vertical() return db().grow == "UP" or db().grow == "DOWN" end
 
@@ -560,6 +784,7 @@ local function newBar(cfg)
         id = tonumber(id)
         if not id then return end
         if not changeAllowed(label, "take new items") then return end
+        if cfg.fixed then putInSlot(nil, id); return end
         if RUNES[id] then out(itemName(id) .. " is on the main item bar (Rune macro), so it isn't added here"); return end
         if isFood(id) then
             out(itemName(id) .. " is buff food: that's the Buff food button on the main item bar (right-click it to pick a dish)")
@@ -769,9 +994,22 @@ local function newBar(cfg)
         s:SetAttribute("alt-macrotext1", "")
         s:EnableMouse(true)
         s:RegisterForDrag("LeftButton")
-        s:SetScript("OnDragStart", bar.startMove)
+        s:SetScript("OnDragStart", function(self)
+            if cfg.fixed and IsShiftKeyDown() and self.entry and MACRO_OF[self.entry] and PickupMacro
+                and not InCombatLockdown() and GetMacroIndexByName(MACRO_OF[self.entry]) > 0 then
+                PickupMacro(MACRO_OF[self.entry]) -- onto your action bars
+                return
+            end
+            bar.startMove()
+        end)
         s:SetScript("OnDragStop", bar.stopMove)
-        s:SetScript("OnReceiveDrag", takeCursorItem)
+        s:SetScript("OnReceiveDrag", function(self)
+            if not cfg.fixed then return takeCursorItem() end
+            local kind, id = GetCursorInfo()
+            if kind ~= "item" or not id then return end
+            ClearCursor()
+            if changeAllowed(label) then putInSlot(self.entry, id) end
+        end)
 
         s.tex = s:CreateTexture(nil, "ARTWORK")
         s.tex:SetPoint("TOPLEFT", 1, -1); s.tex:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -827,11 +1065,33 @@ local function newBar(cfg)
         s:SetScript("OnEnter", function(self)
             self.edges:SetColor(ar, ag, ab, 1)
             local id, entry = self.itemID, self.entry
+            local b = db()
+            local function hint(k, v) GameTooltip:AddDoubleLine(k, v, 1, 1, 1, 0.7, 0.7, 0.7) end
+            if cfg.fixed then
+                -- stims slot: the item, whose pick it is, and right-click to pick
+                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                local kindName = STIM_LABEL[slotKind(entry)] or "Slot"
+                if id and GameTooltip.SetItemByID then GameTooltip:SetItemByID(id)
+                else GameTooltip:AddLine(kindName .. ": none in your bags") end
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine("Provisions " .. label, ar, ag, ab)
+                local pick = charDB().opts[entry] and charDB().opts[entry].pick
+                hint(kindName .. " slot", not pick and "automatic"
+                    or (pick == id and "your pick" or (itemName(pick) .. " is out, using this")))
+                if id then
+                    local active, exp = buffState(id)
+                    if active then hint("Buff", (exp and exp > 0) and (fmtTime(exp - GetTime()) .. " left") or "active") end
+                end
+                if b.locked then hint("Left-click", "use") else hint("Drag", "move the bar (lock it to use items)") end
+                hint("Right-click", "pick the " .. kindName:lower())
+                if MACRO_OF[entry] then hint("Shift + drag", "its macro " .. MACRO_OF[entry] .. " to your action bars") end
+                if b.locked then hint("Alt + click", "unlock the bar") end
+                GameTooltip:Show()
+                return
+            end
             if not id then return end
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
             if GameTooltip.SetItemByID then GameTooltip:SetItemByID(id) else GameTooltip:AddLine(itemName(id)) end
-            local b = db()
-            local function hint(k, v) GameTooltip:AddDoubleLine(k, v, 1, 1, 1, 0.7, 0.7, 0.7) end
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine("Provisions " .. label, ar, ag, ab)
             if groupKey(entry) then
@@ -893,6 +1153,10 @@ local function newBar(cfg)
         local now = GetTime()
         for _, s in ipairs(slots) do
             local id = s:IsShown() and s.itemID
+            if s:IsShown() and not id then -- empty fixed slot
+                s.count:SetText(""); s.time:SetText(""); setGlow(s, nil)
+                if s.cd.Clear then s.cd:Clear() end
+            end
             if id then
                 local entry = s.entry
                 local count = (getCount and getCount(id)) or 0
@@ -910,8 +1174,14 @@ local function newBar(cfg)
                     end)
                 end
 
-                local kind = entryKind(entry)
-                local active, exp = entryState(entry, weaponSlot(entry))
+                local kind, active, exp
+                if cfg.fixed then
+                    kind = kindOf(id)
+                    active, exp = buffState(id)
+                else
+                    kind = entryKind(entry)
+                    active, exp = entryState(entry, weaponSlot(entry))
+                end
                 if active and exp and exp > 0 then
                     local left = exp - now
                     s.time:SetText(left > 0 and fmtTime(left) or "")
@@ -974,11 +1244,29 @@ local function newBar(cfg)
             return
         end
         if not bar then buildBar() end
-        normalize()
+        local resolved
+        if cfg.fixed then
+            local c0 = charDB()
+            if #c0.items > 0 then -- a list from before the fixed slots: its first potion becomes potion slot 1's pick
+                for _, e in ipairs(c0.items) do
+                    local id0 = type(e) == "number" and e or (groupKey(e) and members(e)[1])
+                    if id0 and isStimPotion(id0) then
+                        c0.opts["s:potion1"] = c0.opts["s:potion1"] or {}
+                        c0.opts["s:potion1"].pick = c0.opts["s:potion1"].pick or id0
+                        break
+                    end
+                end
+                c0.items = {}
+            end
+            resolved = resolveFixed()
+            pcall(updateMacros, resolved)
+        else
+            normalize()
+        end
         local size = b.iconSize or iconSize() -- own size, else the item bar's
         local grow = b.grow or "RIGHT"
         local c = charDB()
-        local items = c.items
+        local items = cfg.fixed and fixedEntries() or c.items
         local n = 0
         local function place(frame)
             frame:ClearAllPoints()
@@ -990,7 +1278,8 @@ local function newBar(cfg)
             n = n + 1
         end
         for i, entry in ipairs(items) do
-            local id = resolve(entry, c.opts[entry])
+            local id
+            if cfg.fixed then id = resolved[entry] else id = resolve(entry, c.opts[entry]) end
             local s = slots[i] or makeSlot(i)
             slots[i] = s
             s:SetSize(size, size)
@@ -999,9 +1288,12 @@ local function newBar(cfg)
             s.time:SetFont(fontPath(), math.max(8, math.floor(size * 0.32)), "OUTLINE")
             place(s)
             s.entry, s.itemID = entry, id
-            s.tex:SetTexture(itemIcon(id))
-            if requestItem then pcall(requestItem, id) end
-            if b.locked then
+            s.tex:SetTexture(id and itemIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark")
+            if id and requestItem then pcall(requestItem, id) end
+            if not id then
+                s:SetAttribute("type1", nil) -- empty slot: nothing to use
+                s.tex:SetDesaturated(true); s.tex:SetAlpha(0.4)
+            elseif b.locked then
                 if entryKind(entry) == "weapon" then
                     s:SetAttribute("type1", "macro")
                     s:SetAttribute("macrotext1", "/use item:" .. id .. "\n/use " .. weaponSlot(entry))
@@ -1018,7 +1310,7 @@ local function newBar(cfg)
         end
         for i = #items + 1, #slots do slots[i].itemID, slots[i].entry = nil, nil; slots[i]:Hide() end
 
-        local showAdd = unlocked or #items == 0
+        local showAdd = (not cfg.fixed) and (unlocked or #items == 0)
         bar.add:SetShown(showAdd)
         if showAdd then bar.add:SetSize(size, size); place(bar.add) end
 
@@ -1054,6 +1346,21 @@ local function newBar(cfg)
     menuOpen = function(slot)
         local id = slot.entry
         if not id then return end
+        if cfg.fixed then
+            local kind = slotKind(id)
+            local c = charDB()
+            local cur = c.opts[id] and c.opts[id].pick
+            local ids = {}
+            for _, mid in ipairs(stimCandidates(kind)) do
+                if itemCount(mid) > 0 or mid == cur then ids[#ids + 1] = mid end
+            end
+            openPicker(slot, ids, cur, slot:GetWidth() or 32, vertical(), function(pick)
+                if not changeAllowed(label) then return end
+                itemOpts(id).pick = pick
+                R.refreshAll()
+            end)
+            return
+        end
         local entries = {}
         local kind = entryKind(id)
         -- a slot: pick which of its items it uses
@@ -1104,7 +1411,7 @@ local function newBar(cfg)
         if pos > 1 then entries[#entries + 1] = { EARLIER[grow], function() moveItem(id, -1) end } end
         if pos < #items then entries[#entries + 1] = { LATER[grow], function() moveItem(id, 1) end } end
         local other = BARS[cfg.other]
-        if other then entries[#entries + 1] = { "Move to the " .. other.cfg.label, function() sendTo(other, id) end } end
+        if other and not other.cfg.fixed then entries[#entries + 1] = { "Move to the " .. other.cfg.label, function() sendTo(other, id) end } end
         entries[#entries + 1] = { "Load a preset...", function() presetMenu(slot, vertical()) end }
         entries[#entries + 1] = { "|cffff6060Remove from the " .. label .. "|r", function() removeItem(id) end }
         showMenu(slot, entryLabel(id), entries, vertical())
@@ -1129,6 +1436,7 @@ local function newBar(cfg)
     function B.get(what)
         local b = db()
         if what == "Show" then return b.show
+        elseif what == "Potions" then return math.max(1, math.min(3, charDB().potionSlots or 1))
         elseif what == "Size" then return b.iconSize or iconSize()
         elseif what == "Glow" then return b.glow
         elseif what == "Lock" then return b.locked
@@ -1138,7 +1446,9 @@ local function newBar(cfg)
         local b = db()
         if what == "Glow" then b.glow = v; R.visualsAll(); return end
         if not changeAllowed(label) then return end
-        if what == "Size" then
+        if what == "Potions" then
+            charDB().potionSlots = math.max(1, math.min(3, tonumber(v) or 1))
+        elseif what == "Size" then
             v = math.max(20, math.min(56, math.floor((tonumber(v) or 32) + 0.5)))
             if b.iconSize == v then return end
             b.iconSize = v
@@ -1153,6 +1463,18 @@ local function newBar(cfg)
     end
 
     function B.list()
+        if cfg.fixed then
+            out(label .. ":")
+            local resolved = resolveFixed()
+            for i, e in ipairs(fixedEntries()) do
+                local id = resolved[e]
+                local pick = charDB().opts[e] and charDB().opts[e].pick
+                out(string.format("  %d. %s slot: %s%s", i, STIM_LABEL[slotKind(e)],
+                    id and (itemName(id) .. " (" .. itemCount(id) .. " in bags)") or "nothing in your bags",
+                    pick and (pick == id and ", your pick" or ", your pick " .. itemName(pick) .. " is out") or ", automatic"))
+            end
+            return
+        end
         local items = charDB().items
         if #items == 0 then out("your " .. label .. " is empty - drag items from your bags onto it"); return end
         out(label .. ":")
@@ -1180,7 +1502,7 @@ end
 newBar({ key = "raid", other = "stims", label = "raid bar", addTitle = "Add a raid buff consumable",
          dbKey = "raidBar", charKey = "raid", frame = "ProvisionsRaidBar", button = "ProvisionsRaidButton",
          y = -140, glow = "both", sub = 1 })
-newBar({ key = "stims", other = "raid", label = "raid stims bar", addTitle = "Add a raid stim",
+newBar({ key = "stims", other = "raid", label = "raid stims bar", addTitle = "Add a raid stim", fixed = true,
          dbKey = "stimsBar", charKey = "stims", frame = "ProvisionsStimsBar", button = "ProvisionsStimsButton",
          y = -190, glow = "active", sub = 2 })
 
@@ -1232,6 +1554,17 @@ function R.applyPreset(key, mode)
     local added = 0
     for _, which in ipairs({ "raid", "stims" }) do
         local c = BARS[which].char()
+        if BARS[which].cfg.fixed then
+            if mode == "replace" then wipe(c.opts) end
+            for entry, id in pairs(p.stimPicks or {}) do
+                c.opts[entry] = c.opts[entry] or {}
+                if mode == "replace" or not c.opts[entry].pick then
+                    c.opts[entry].pick = id
+                    added = added + 1
+                end
+                if requestItem then pcall(requestItem, id) end
+            end
+        else
         if mode == "replace" then wipe(c.items) end
         if mode == "replace" then wipe(c.opts) end
         local have = {}
@@ -1249,11 +1582,12 @@ function R.applyPreset(key, mode)
             end
             if requestItem then pcall(requestItem, id) end
         end
+        end
     end
     if mode == "replace" then
         out("raid bar and raid stims bar set to the " .. p.name .. " preset. Right-click an icon to remove what you don't use.")
     else
-        out(p.name .. " preset: added " .. added .. " icon(s) to your raid bar and raid stims bar.")
+        out(p.name .. " preset: added " .. added .. " icon(s) or slot pick(s) to your raid bar and raid stims bar.")
     end
     R.refreshAll()
 end
@@ -1279,7 +1613,7 @@ function R.askPreset(key)
 end
 
 ---------------------------------------------------------------- settings (used by the settings window)
--- keys: raidShow, raidGlow, raidLock, raidGrow, raidSize, stimsShow, stimsGlow, stimsLock, stimsGrow, stimsSize
+-- keys: raidShow, raidGlow, raidLock, raidGrow, raidSize, stimsShow, stimsPotions, stimsGlow, stimsLock, stimsGrow, stimsSize
 local function split(key)
     local which, what = key:match("^(raid)(%u%a*)$")
     if not which then which, what = key:match("^(stims)(%u%a*)$") end
@@ -1331,6 +1665,8 @@ ev:SetScript("OnEvent", function(_, event, a1, _, a3)
         local any = false
         for _, B in ipairs(BAR_LIST) do if B.pending() then any = true end end
         if any then R.refreshAll() else R.visualsAll() end
+    elseif event == "BAG_UPDATE_DELAYED" then
+        R.refreshAll() -- a slot may switch items (and its macro with it); in combat this waits for the fight to end
     elseif event == "PLAYER_ENTERING_WORLD" or event == "GROUP_ROSTER_UPDATE" or event == "ZONE_CHANGED_NEW_AREA" then
         if event == "PLAYER_ENTERING_WORLD" then
             pcall(migrate)
