@@ -352,6 +352,7 @@ end
 ---------------------------------------------------------------- stims bar: fixed slots
 -- All potions share one cooldown, so the stims bar is a few fixed slots: 1-3 potion slots, a sapper slot and
 -- a bomb slot. Each slot uses the item you picked for it (right-click), else the first one you carry.
+-- The sapper and bomb slots only show while you carry one.
 local STIM_POTIONS = { -- Automatic order for the potion slots
     13455, 5634, 287976, 250937, 20008, 3387, 9030, 13442, 2459, 250955, 9224, 250954,
     13457, 13456, 13458, 13459, 13461, 13460, 6049, 6050, 6052, 6048, 6051,
@@ -717,10 +718,19 @@ local function newBar(cfg)
     -- each stims slot has a macro that uses what the slot shows (like the item bar's macros)
     local MACRO_OF = { ["s:potion1"] = "StimPotion", ["s:potion2"] = "StimPotion2", ["s:potion3"] = "StimPotion3",
                        ["s:sapper"] = "StimSapper", ["s:bomb"] = "StimBomb" }
+    -- the slots on screen: potion slots always, the sapper and bomb slots only while you carry one
+    local function visibleFixed(resolved)
+        local list = {}
+        for _, e in ipairs(fixedEntries()) do
+            local id = resolved[e]
+            if slotKind(e) == "potion" or (id and itemCount(id) > 0) then list[#list + 1] = e end
+        end
+        return list
+    end
     local function updateMacros(resolved)
         if not (cfg.fixed and NS.setMacro and NS.macroBody) or InCombatLockdown() then return end
         local shown = {}
-        for _, e in ipairs(fixedEntries()) do shown[e] = true end
+        for _, e in ipairs(visibleFixed(resolved)) do shown[e] = true end
         local created = {}
         for e, name in pairs(MACRO_OF) do
             local what = (STIM_LABEL[slotKind(e)] or "item"):lower()
@@ -1266,7 +1276,7 @@ local function newBar(cfg)
         local size = b.iconSize or iconSize() -- own size, else the item bar's
         local grow = b.grow or "RIGHT"
         local c = charDB()
-        local items = cfg.fixed and fixedEntries() or c.items
+        local items = cfg.fixed and visibleFixed(resolved) or c.items
         local n = 0
         local function place(frame)
             frame:ClearAllPoints()
