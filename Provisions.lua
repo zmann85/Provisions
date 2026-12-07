@@ -610,7 +610,7 @@ local OPTIONS = {
     { kind = "raidSize",   label = "Icon size",         desc = "Size of the raid bar's icons. Until you move this, it follows the item bar's icon size." },
     { kind = "raidPreset", label = "Presets",           desc = "Fills this character's raid bar and raid stims bar with a ready-made list. You choose whether to add what's missing or replace your lists." },
     { header = "RAID STIMS", sub = 2 }, -- second page of the Raid bar tab
-    { kind = "stimsShow",  label = "Raid stims bar",    desc = "Fixed slots for fight items: potions (they all share one cooldown), a sapper charge and a bomb. Right-click a slot to pick its item." },
+    { kind = "stimsShow",  label = "Raid stims bar",    desc = "Fixed slots for fight items: potions (they all share one cooldown), a sapper charge, a bomb and an anti-venom. Right-click a slot to pick its item." },
     { kind = "stimsPotions", label = "Potion slots",    desc = "One is enough for the shared potion cooldown; a second or third keeps other potions one click away." },
     { kind = "stimsGlow",  label = "Glow",              desc = "Active (default): a steady green frame and the time left while the stim is up. Missing: pulses orange in raids when it isn't." },
     { kind = "stimsLock",  label = "Position",          desc = "Unlock to drag the bar and drop new items on it, then lock it to use them. Alt + click unlocks it too." },

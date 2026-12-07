@@ -352,18 +352,20 @@ end
 ---------------------------------------------------------------- stims bar: fixed slots
 -- All potions share one cooldown, so the stims bar is a few fixed slots: 1-3 potion slots, a sapper slot and
 -- a bomb slot. Each slot uses the item you picked for it (right-click), else the first one you carry.
--- The sapper and bomb slots only show while you carry one.
+-- The sapper, bomb and anti-venom slots only show while you carry one.
 local STIM_POTIONS = { -- Automatic order for the potion slots
     13455, 5634, 287976, 250937, 20008, 3387, 9030, 13442, 2459, 250955, 9224, 250954,
     13457, 13456, 13458, 13459, 13461, 13460, 6049, 6050, 6052, 6048, 6051,
 }
 local SAPPERS = { 10646 }
 local BOMBS = { 18641, 260817, 260816, 15993, 10562, 10586, 16005, 10514, 4390, 10507 }
-local STIM_POTION_SET, SAPPER_SET, BOMB_SET = {}, {}, {}
+local ANTIVENOMS = { 19440, 6453, 6452 } -- Powerful, Strong, Anti-Venom (strongest first)
+local STIM_POTION_SET, SAPPER_SET, BOMB_SET, ANTIVENOM_SET = {}, {}, {}, {}
 for _, id in ipairs(STIM_POTIONS) do STIM_POTION_SET[id] = true end
 for _, id in ipairs(SAPPERS) do SAPPER_SET[id] = true end
 for _, id in ipairs(BOMBS) do BOMB_SET[id] = true end
-local STIM_LABEL = { potion = "Potion", sapper = "Sapper charge", bomb = "Bomb" }
+for _, id in ipairs(ANTIVENOMS) do ANTIVENOM_SET[id] = true end
+local STIM_LABEL = { potion = "Potion", sapper = "Sapper charge", bomb = "Bomb", antivenom = "Anti-venom" }
 
 local function bagItemIDs() -- distinct items in your bags, reagent bag included
     local last = NUM_TOTAL_EQUIPPED_BAG_SLOTS
@@ -385,9 +387,14 @@ local function classOf(id)
     local classID, subClassID = select(6, GetItemInfoInstant(id))
     return classID, subClassID
 end
+local function isAntiVenom(id)
+    if ANTIVENOM_SET[id] then return true end
+    local name = GetItemInfo and GetItemInfo(id) -- anti-venoms WoW Forever might add (English name)
+    return name ~= nil and name:find("Anti%-Venom") ~= nil
+end
 local function isStimPotion(id)
     if STIM_POTION_SET[id] then return true end
-    if RUNES[id] then return false end
+    if RUNES[id] or isAntiVenom(id) then return false end
     if NS.ITEMS and NS.ITEMS:find("\n" .. id .. "=p,", 1, true) then return false end -- healing/mana: main bar
     local c, sub = classOf(id)
     return c == 0 and sub == 1 -- Potion
@@ -402,16 +409,18 @@ local function stimKind(entry) return type(entry) == "string" and entry:match("^
 local function stimCandidates(kind) -- known ones first (in order), then others from your bags
     local list, seen = {}, {}
     local function add(id) if not seen[id] then seen[id] = true; list[#list + 1] = id end end
-    local base = (kind == "sapper" and SAPPERS) or (kind == "bomb" and BOMBS) or STIM_POTIONS
+    local base = (kind == "sapper" and SAPPERS) or (kind == "bomb" and BOMBS)
+        or (kind == "antivenom" and ANTIVENOMS) or STIM_POTIONS
     for _, id in ipairs(base) do add(id) end
     for _, id in ipairs(bagItemIDs()) do
         if (kind == "potion" and isStimPotion(id)) or (kind == "bomb" and isBomb(id))
-            or (kind == "sapper" and SAPPER_SET[id]) then add(id) end
+            or (kind == "sapper" and SAPPER_SET[id]) or (kind == "antivenom" and isAntiVenom(id)) then add(id) end
     end
     return list
 end
 local function stimKindOf(id) -- which kind of stims slot an item fits, if any
     if SAPPER_SET[id] then return "sapper" end
+    if isAntiVenom(id) then return "antivenom" end
     if isBomb(id) then return "bomb" end
     if isStimPotion(id) then return "potion" end
 end
@@ -692,6 +701,7 @@ local function newBar(cfg)
         for i = 1, n do list[#list + 1] = "s:potion" .. i end
         list[#list + 1] = "s:sapper"
         list[#list + 1] = "s:bomb"
+        list[#list + 1] = "s:antivenom"
         return list
     end
     local function resolveFixed()
@@ -717,8 +727,8 @@ local function newBar(cfg)
     local function slotKind(entry) return (stimKind(entry) or ""):gsub("%d+$", "") end -- potion / sapper / bomb
     -- each stims slot has a macro that uses what the slot shows (like the item bar's macros)
     local MACRO_OF = { ["s:potion1"] = "StimPotion", ["s:potion2"] = "StimPotion2", ["s:potion3"] = "StimPotion3",
-                       ["s:sapper"] = "StimSapper", ["s:bomb"] = "StimBomb" }
-    -- the slots on screen: potion slots always, the sapper and bomb slots only while you carry one
+                       ["s:sapper"] = "StimSapper", ["s:bomb"] = "StimBomb", ["s:antivenom"] = "StimAntiVenom" }
+    -- the slots on screen: potion slots always, the sapper, bomb and anti-venom slots only while you carry one
     local function visibleFixed(resolved)
         local list = {}
         for _, e in ipairs(fixedEntries()) do
@@ -747,7 +757,7 @@ local function newBar(cfg)
         local kind = stimKindOf(id)
         if not kind or (entry and slotKind(entry) ~= kind) then
             out(itemName(id) .. " doesn't fit " .. (entry and ("the " .. STIM_LABEL[slotKind(entry)]:lower() .. " slot") or "the raid stims bar")
-                .. ": it takes potions, sapper charges and bombs")
+                .. ": it takes potions, sapper charges, bombs and anti-venoms")
             return
         end
         if not entry then
