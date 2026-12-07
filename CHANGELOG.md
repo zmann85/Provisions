@@ -5,7 +5,9 @@
 - Automatic pick: your best Instant Poison on the main hand and your best Deadly Poison on the off hand. A poison you picked yourself falls back to another rank of the same poison when you run out.
 - A button pulses orange when you carry the poison but that weapon has nothing on it.
 - Fix: dishes that WoW Forever made "Nutritious" (Well Fed with +5% experience), like Boiled Clams, now count as buff food. Provisions' item table had them as plain food; it now also checks a dish's tooltip for Well Fed, in any client language.
-- New preset "Prot Paladin raid day (GoldSense)": the raid stock you carry on raid day, for the raid bar and raid stims bar, including the new WoW Forever elixirs, foods and potions.
+- Raid bars: items that fill the same slot share one icon. Right-click it to pick which one it uses, or leave it on Automatic (the first one you carry). Slots: weapon oil / stone, flask, Juju Might / Winterfall Firewater, Rumsey Rum, Zanza, Free Action Potion, Mageblood, Arcane elixir, Agility elixir, and one per protection school (Greater and normal potions share it). Dropping an item onto a bar puts it in its slot; existing lists are converted on login.
+- Raid bars: buff food stays on the main item bar's Buff food button and no longer goes on the raid bars (existing entries are taken off with a note in chat). Dragonbreath Chili stays, since it works on top of Well Fed.
+- New preset "Prot Paladin raid day (GoldSense)": the raid stock you carry on raid day, for the raid bar and raid stims bar, including the new WoW Forever elixirs and potions.
 - Settings: a Poisons page in the Raid bar tab (show, glow, lock, grow direction), and `/prov poisons` (lock, unlock, show, hide, auto).
 
 ## v1.7

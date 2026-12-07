@@ -78,7 +78,6 @@ local PRESETS = {
             13452, -- Elixir of the Mongoose
             13454, -- Greater Arcane Elixir
             20007, -- Mageblood Potion
-            21023, -- Dirge's Kickin' Chimaerok Chops
             21151, -- Rumsey Rum Black Label
             20079, -- Spirit of Zanza
             12451, -- Juju Power (does not stack with Elixir of Giants, so Giants is left out)
@@ -103,8 +102,9 @@ local PRESETS = {
 }
 -- From the GoldSense "THIS CHARACTER" raid stock list on Raidnight Ghaan (December 2026): of each line the
 -- items you actually carry (or the first one, for a line not stocked yet), without the lines switched off
--- in GoldSense and without mana potions and runes (main item bar). Clam Linguine isn't on the GoldSense
--- food line but is the raid food you carry, so it's here too.
+-- in GoldSense, without mana potions and runes and without buff food (all on the main item bar; Dragonbreath
+-- Chili stays, it works on top of Well Fed). Items that share a slot (oils, protection schools) become one
+-- selectable icon when loaded.
 PRESETS[#PRESETS + 1] = {
     key = "raidday", name = "Prot Paladin raid day (GoldSense)", short = "Raid day",
     note = "Your GoldSense raid stock for Raidnight Ghaan: what you carry from each line, split into lasting buffs and fight stims.",
@@ -117,14 +117,12 @@ PRESETS[#PRESETS + 1] = {
         247755, -- Elixir of Minor Force
         21546,  -- Elixir of Holy Power
         250329, -- Elixir of the Phalanx
-        250081, -- Clam Linguine
-        13935,  -- Baked Salmon
         12217,  -- Dragonbreath Chili
         9088,   -- Gift of Arthas
         21151,  -- Rumsey Rum Black Label
-        3824,   -- Shadow Oil (main hand)
-        3829,   -- Frost Oil (alternative)
-        20750,  -- Wizard Oil (just in case)
+        3824,   -- Shadow Oil      } one weapon slot:
+        3829,   -- Frost Oil       } right-click to pick
+        20750,  -- Wizard Oil      }
     },
     stims = {
         13455,  -- Greater Stoneshield Potion
@@ -142,10 +140,6 @@ PRESETS[#PRESETS + 1] = {
         13457,  -- Greater Fire Protection Potion
         13456,  -- Greater Frost Protection Potion
         13461,  -- Greater Arcane Protection Potion
-    },
-    -- no orange "missing" glow for the alternatives (both foods share one Well Fed buff, so one glows for both)
-    opts = {
-        [3829] = { remind = false }, [20750] = { remind = false }, [13935] = { remind = false },
     },
 }
 
@@ -286,6 +280,112 @@ end
 -- an item spell was cast while auras are secret: remember it so its icon counts as active
 local function noteUsedInFight(spellID)
     if aurasLocked and spellID and not isSecret(spellID) then usedInFight[spellID] = true end
+end
+
+---------------------------------------------------------------- slots: items that fill the same functional slot
+-- A bar entry is either an item ID (number) or a slot ("g:<key>", string). A slot shows one icon: the item
+-- you picked for it (right-click), else the first of its items you carry, in the order below.
+local SLOT_GROUPS = {
+    { key = "weapon", label = "Weapon oil / stone", ids = {
+        20749, 20748, 23123, 3824, 3829, 20750, 20747, 20746, 20745, 20744,             -- oils
+        18262, 23122, 12404, 12643, 7964, 7965, 2871, 3241, 2863, 3240, 2862, 3239 } }, -- stones
+    { key = "flask",       label = "Flask",                             ids = { 13510, 13512, 13511, 13513, 13506 } },
+    { key = "ap",          label = "Juju Might / Winterfall Firewater", ids = { 12460, 12820 } },
+    { key = "rum",         label = "Rumsey Rum",                        ids = { 21151, 287972 } },
+    { key = "zanza",       label = "Zanza",                             ids = { 20079, 20081, 20080 } },
+    { key = "freeaction",  label = "Free Action Potion",                ids = { 5634, 287976 } },
+    { key = "mageblood",   label = "Mageblood",                         ids = { 250341, 20007 } },
+    { key = "arcane",      label = "Arcane elixir",                     ids = { 13454, 9155 } },
+    { key = "agility",     label = "Agility elixir",                    ids = { 13452, 9187 } },
+    { key = "prot_fire",   label = "Fire protection",                   ids = { 13457, 6049 } },
+    { key = "prot_frost",  label = "Frost protection",                  ids = { 13456, 6050 } },
+    { key = "prot_nature", label = "Nature protection",                 ids = { 13458, 6052 } },
+    { key = "prot_shadow", label = "Shadow protection",                 ids = { 13459, 6048 } },
+    { key = "prot_arcane", label = "Arcane protection",                 ids = { 13461 } },
+    { key = "prot_holy",   label = "Holy protection",                   ids = { 13460, 6051 } },
+}
+local GROUP_BY_KEY, GROUP_OF = {}, {}
+for _, g in ipairs(SLOT_GROUPS) do
+    GROUP_BY_KEY[g.key] = g
+    for _, id in ipairs(g.ids) do GROUP_OF[id] = g.key end
+end
+local POISONS = {}
+for _, id in ipairs({ 8928, 8927, 8926, 20844, 8985, 8984, 10922, 9186, 3776 }) do POISONS[id] = true end
+
+local function groupOf(id) -- slot key for an item, or nil
+    if GROUP_OF[id] then return GROUP_OF[id] end
+    if isWeapon(id) and not POISONS[id] then return "weapon" end -- weapon items you taught Provisions
+end
+local function entryFor(id) local g = groupOf(id); return g and ("g:" .. g) or id end
+local function groupKey(entry) return type(entry) == "string" and entry:match("^g:(.+)$") or nil end
+local function members(entry)
+    local key = groupKey(entry)
+    if not key then return { entry } end
+    local g = GROUP_BY_KEY[key]
+    local list, seen = {}, {}
+    for _, id in ipairs(g and g.ids or {}) do list[#list + 1] = id; seen[id] = true end
+    if key == "weapon" then
+        for id in pairs(learned().weapon) do
+            if not seen[id] and not POISONS[id] then list[#list + 1] = id; seen[id] = true end
+        end
+    end
+    return list
+end
+local function itemCount(id) return (getCount and getCount(id)) or 0 end
+-- the item an entry uses now
+local function resolve(entry, opts)
+    if not groupKey(entry) then return entry end
+    local pick = opts and opts.pick
+    if pick and itemCount(pick) > 0 then return pick end
+    local list = members(entry)
+    for _, id in ipairs(list) do if itemCount(id) > 0 then return id end end
+    return pick or list[1]
+end
+local function entryLabel(entry)
+    local key = groupKey(entry)
+    if key then return (GROUP_BY_KEY[key] and GROUP_BY_KEY[key].label) or key end
+    return (GetItemInfo and GetItemInfo(entry)) or ("item " .. tostring(entry))
+end
+local function entryKind(entry)
+    local key = groupKey(entry)
+    if key == "weapon" then return "weapon" end
+    if key then return "buff" end
+    return kindOf(entry)
+end
+-- buff state of an entry: a slot counts as up when any of its items' buffs is on you
+local function entryState(entry, hand)
+    local key = groupKey(entry)
+    if not key then return buffState(entry, hand) end
+    if key == "weapon" then return weaponEnchant(hand or 16) end
+    local any, best = nil, nil
+    for _, id in ipairs(members(entry)) do
+        local active, exp = buffState(id, hand)
+        if active then
+            if best == nil or (exp or 0) == 0 or (best ~= 0 and exp > best) then best = exp or 0 end
+            any = true
+        elseif active == false and any == nil then any = false end
+    end
+    if any then return true, best end
+    return any
+end
+-- buff food stays on the main bar's Buff food button; Dragonbreath Chili works on top of it
+local CHILI = 12217
+local foodSpellName
+local function isFood(id)
+    if id == CHILI then return false end
+    -- Provisions' own food table (everything you sit down to eat or drink)
+    if NS.ITEMS and NS.ITEMS:find("\n" .. id .. "=f,", 1, true) then return true end
+    -- else: filed as Food & Drink AND eaten with the game's "Food" spell. Raid drinks such as Rumsey Rum
+    -- are filed as Food & Drink too, but have their own spell, so they stay.
+    if GetItemInfoInstant and GetItemSpell then
+        local classID, subClassID = select(6, GetItemInfoInstant(id))
+        if classID == 0 and subClassID == 5 then
+            foodSpellName = foodSpellName or spellName(433) -- "Food", in the client's language
+            local sName = GetItemSpell(id)
+            return sName ~= nil and sName == foodSpellName
+        end
+    end
+    return false
 end
 
 ---------------------------------------------------------------- look (shared with the rest of Provisions)
@@ -478,20 +578,37 @@ local function newBar(cfg)
         b.pos = { x, y }
     end
 
+    -- put an entry (item or slot) on the bar if it isn't there yet; returns true when added
+    function B.addEntry(entry)
+        local c = charDB()
+        for _, have in ipairs(c.items) do if have == entry then return false end end
+        c.items[#c.items + 1] = entry
+        return true
+    end
     function B.addItem(id, quiet)
         id = tonumber(id)
         if not id then return end
         if not changeAllowed(label, "take new items") then return end
         if RUNES[id] then out(itemName(id) .. " is on the main item bar (Rune macro), so it isn't added here"); return end
-        local c = charDB()
-        for _, have in ipairs(c.items) do
-            if have == id then if not quiet then out(itemName(id) .. " is already on the " .. label) end return end
+        if isFood(id) then
+            out(itemName(id) .. " is buff food: that's the Buff food button on the main item bar (right-click it to pick a dish)")
+            return
         end
-        c.items[#c.items + 1] = id
         if requestItem then pcall(requestItem, id) end
-        if not quiet then
-            out("added " .. itemName(id) .. " to the " .. label)
-            if cfg.key == "raid" and KNOWN[id] == "stim" then out("tip: short-use items like this one fit the raid stims bar (/prov stims add)") end
+        local entry = entryFor(id)
+        local added = B.addEntry(entry)
+        if groupKey(entry) then
+            itemOpts(entry).pick = id -- what you dropped is what the slot uses
+            if not quiet then
+                out(itemName(id) .. (added and " added to the " .. label .. " as its " or " now used for the ")
+                    .. entryLabel(entry) .. " slot (right-click it to pick)")
+            end
+        elseif not quiet then
+            if not added then out(itemName(id) .. " is already on the " .. label)
+            else
+                out("added " .. itemName(id) .. " to the " .. label)
+                if cfg.key == "raid" and KNOWN[id] == "stim" then out("tip: short-use items like this one fit the raid stims bar (/prov stims add)") end
+            end
         end
         R.refreshAll()
     end
@@ -521,9 +638,9 @@ local function newBar(cfg)
         if not changeAllowed(label) then return end
         local o = charDB().opts[id]
         removeItem(id)
-        other.addItem(id, true)
+        other.addEntry(id)
         if o then other.char().opts[id] = o end
-        out(itemName(id) .. " moved to the " .. other.cfg.label)
+        out(entryLabel(id) .. " moved to the " .. other.cfg.label)
         R.refreshAll()
     end
 
@@ -738,7 +855,7 @@ local function newBar(cfg)
 
         s:SetScript("OnEnter", function(self)
             self.edges:SetColor(ar, ag, ab, 1)
-            local id = self.itemID
+            local id, entry = self.itemID, self.entry
             if not id then return end
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
             if GameTooltip.SetItemByID then GameTooltip:SetItemByID(id) else GameTooltip:AddLine(itemName(id)) end
@@ -746,26 +863,32 @@ local function newBar(cfg)
             local function hint(k, v) GameTooltip:AddDoubleLine(k, v, 1, 1, 1, 0.7, 0.7, 0.7) end
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine("Provisions " .. label, ar, ag, ab)
-            local kind = kindOf(id)
-            local active, exp = buffState(id, weaponSlot(id))
+            if groupKey(entry) then
+                local o = charDB().opts[entry]
+                local pick = o and o.pick
+                hint(entryLabel(entry) .. " slot", not pick and "automatic"
+                    or (pick == id and "your pick" or (itemName(pick) .. " is out, using this")))
+            end
+            local kind = entryKind(entry)
+            local active, exp = entryState(entry, weaponSlot(entry))
             if kind == "weapon" then
-                local hand = weaponSlot(id) == 17 and "Off hand" or "Main hand"
+                local hand = weaponSlot(entry) == 17 and "Off hand" or "Main hand"
                 if active then
                     hint(hand, (exp and exp > 0) and (fmtTime(exp - GetTime()) .. " left") or "enchanted")
                 else hint(hand, "nothing applied") end
             elseif kind == "buff" then
                 if active then hint("Buff", (exp and exp > 0) and (fmtTime(exp - GetTime()) .. " left") or "active")
                 else hint("Buff", "not on you") end
-                if not reminds(id) then GameTooltip:AddLine("No orange glow for this item (right-click to switch it on)", 0.6, 0.6, 0.6, true) end
+                if not reminds(entry) then GameTooltip:AddLine("No orange glow for this item (right-click to switch it on)", 0.6, 0.6, 0.6, true) end
             elseif kind == "unknown" then
                 GameTooltip:AddLine("Use it once so Provisions can learn its buff", 0.7, 0.7, 0.7, true)
             end
             if b.locked then
-                hint("Left-click", kind == "weapon" and ("apply to " .. (weaponSlot(id) == 17 and "off hand" or "main hand")) or "use")
+                hint("Left-click", kind == "weapon" and ("apply to " .. (weaponSlot(entry) == 17 and "off hand" or "main hand")) or "use")
             else
                 hint("Drag", "move the bar (lock it to use items)")
             end
-            hint("Right-click", "options")
+            hint("Right-click", groupKey(entry) and "pick the item, options" or "options")
             if b.locked then hint("Alt + click", "unlock the bar") end
             GameTooltip:Show()
         end)
@@ -800,6 +923,7 @@ local function newBar(cfg)
         for _, s in ipairs(slots) do
             local id = s:IsShown() and s.itemID
             if id then
+                local entry = s.entry
                 local count = (getCount and getCount(id)) or 0
                 s.count:SetText(count)
                 s.tex:SetDesaturated(count == 0)
@@ -815,8 +939,8 @@ local function newBar(cfg)
                     end)
                 end
 
-                local kind = kindOf(id)
-                local active, exp = buffState(id, weaponSlot(id))
+                local kind = entryKind(entry)
+                local active, exp = entryState(entry, weaponSlot(entry))
                 if active and exp and exp > 0 then
                     local left = exp - now
                     s.time:SetText(left > 0 and fmtTime(left) or "")
@@ -827,7 +951,7 @@ local function newBar(cfg)
                 local state
                 if active and wantActive then
                     state = "active"
-                elseif wantMissing and active == false and count > 0 and reminds(id) and not dead
+                elseif wantMissing and active == false and count > 0 and reminds(entry) and not dead
                     and (kind == "buff" or kind == "weapon") then
                     state = "missing"
                 end
@@ -836,6 +960,36 @@ local function newBar(cfg)
         end
     end
     B.updateVisuals = updateVisuals
+
+    -- tidy the list: items that share a slot become that slot (once), buff food leaves for the main bar
+    local function normalize()
+        local c = charDB()
+        local list, seen, firstOf, removed = {}, {}, {}, {}
+        for _, e in ipairs(c.items) do
+            local entry = e
+            if type(e) == "number" then
+                if isFood(e) then
+                    removed[#removed + 1] = e
+                    c.opts[e] = nil
+                    entry = nil
+                else
+                    local g = entryFor(e)
+                    if g ~= e then
+                        -- the first item of a slot hands its options (glow, hand) to the slot
+                        if not firstOf[g] and not c.opts[g] then c.opts[g] = c.opts[e] end
+                        firstOf[g] = true
+                        c.opts[e] = nil
+                        entry = g
+                    end
+                end
+            end
+            if entry ~= nil and not seen[entry] then seen[entry] = true; list[#list + 1] = entry end
+        end
+        c.items = list
+        for _, id in ipairs(removed) do
+            out(itemName(id) .. " left the " .. label .. ": buff food is the Buff food button on the main item bar")
+        end
+    end
 
     -- which icons, in which order, where: only outside combat (protected buttons)
     local function layout()
@@ -849,9 +1003,11 @@ local function newBar(cfg)
             return
         end
         if not bar then buildBar() end
+        normalize()
         local size = iconSize()
         local grow = b.grow or "RIGHT"
-        local items = charDB().items
+        local c = charDB()
+        local items = c.items
         local n = 0
         local function place(frame)
             frame:ClearAllPoints()
@@ -862,7 +1018,8 @@ local function newBar(cfg)
             else frame:SetPoint("LEFT", bar, "LEFT", off, 0) end
             n = n + 1
         end
-        for i, id in ipairs(items) do
+        for i, entry in ipairs(items) do
+            local id = resolve(entry, c.opts[entry])
             local s = slots[i] or makeSlot(i)
             slots[i] = s
             s:SetSize(size, size)
@@ -870,12 +1027,13 @@ local function newBar(cfg)
             s.count:SetFont(fontPath(), math.max(9, math.floor(size * 0.38)), "OUTLINE")
             s.time:SetFont(fontPath(), math.max(8, math.floor(size * 0.32)), "OUTLINE")
             place(s)
-            s.itemID = id
+            s.entry, s.itemID = entry, id
             s.tex:SetTexture(itemIcon(id))
+            if requestItem then pcall(requestItem, id) end
             if b.locked then
-                if isWeapon(id) then
+                if entryKind(entry) == "weapon" then
                     s:SetAttribute("type1", "macro")
-                    s:SetAttribute("macrotext1", "/use item:" .. id .. "\n/use " .. weaponSlot(id))
+                    s:SetAttribute("macrotext1", "/use item:" .. id .. "\n/use " .. weaponSlot(entry))
                     s:SetAttribute("item", nil)
                 else
                     s:SetAttribute("type1", "item")
@@ -887,7 +1045,7 @@ local function newBar(cfg)
             end
             s:Show()
         end
-        for i = #items + 1, #slots do slots[i].itemID = nil; slots[i]:Hide() end
+        for i = #items + 1, #slots do slots[i].itemID, slots[i].entry = nil, nil; slots[i]:Hide() end
 
         local showAdd = unlocked or #items == 0
         bar.add:SetShown(showAdd)
@@ -923,10 +1081,34 @@ local function newBar(cfg)
     function B.shown() return bar and bar:IsShown() end
 
     menuOpen = function(slot)
-        local id = slot.itemID
+        local id = slot.entry
         if not id then return end
         local entries = {}
-        local kind = kindOf(id)
+        local kind = entryKind(id)
+        -- a slot: pick which of its items it uses
+        if groupKey(id) then
+            local o = charDB().opts[id]
+            local cur = o and o.pick
+            local function mark(on) return on and "|cff33ff99>|r " or "    " end
+            entries[#entries + 1] = { mark(cur == nil) .. "Automatic (first one you carry)", function()
+                if not changeAllowed(label) then return end
+                itemOpts(id).pick = nil
+                R.refreshAll()
+            end }
+            local shown = 0
+            for _, mid in ipairs(members(id)) do
+                local n = itemCount(mid)
+                if n > 0 or mid == cur then
+                    shown = shown + 1
+                    entries[#entries + 1] = { mark(cur == mid) .. itemName(mid) .. "  |cffaaaaaa(" .. n .. ")|r", function()
+                        if not changeAllowed(label) then return end
+                        itemOpts(id).pick = mid
+                        R.refreshAll()
+                    end }
+                end
+            end
+            if shown == 0 then entries[#entries + 1] = { "|cff888888None of these in your bags|r", nil } end
+        end
         if kind == "weapon" then
             local off = weaponSlot(id) == 17
             entries[#entries + 1] = { off and "Put it on: off hand  (switch to main hand)" or "Put it on: main hand  (switch to off hand)", function()
@@ -954,7 +1136,7 @@ local function newBar(cfg)
         if other then entries[#entries + 1] = { "Move to the " .. other.cfg.label, function() sendTo(other, id) end } end
         entries[#entries + 1] = { "Load a preset...", function() presetMenu(slot, vertical()) end }
         entries[#entries + 1] = { "|cffff6060Remove from the " .. label .. "|r", function() removeItem(id) end }
-        showMenu(slot, itemName(id), entries, vertical())
+        showMenu(slot, entryLabel(id), entries, vertical())
     end
 
     function B.resetPosition()
@@ -998,13 +1180,19 @@ local function newBar(cfg)
         local items = charDB().items
         if #items == 0 then out("your " .. label .. " is empty - drag items from your bags onto it"); return end
         out(label .. ":")
-        for i, id in ipairs(items) do
-            local kind = kindOf(id)
-            out(string.format("  %d. %s [%d] - %s, %d in bags", i, itemName(id), id,
-                kind == "weapon" and ("weapon, " .. (weaponSlot(id) == 17 and "off hand" or "main hand"))
-                or kind == "buff" and ("buff" .. (reminds(id) and "" or ", no orange glow"))
+        local c = charDB()
+        for i, entry in ipairs(items) do
+            local kind = entryKind(entry)
+            local id = resolve(entry, c.opts[entry])
+            local pick = c.opts[entry] and c.opts[entry].pick
+            local name = groupKey(entry) and (entryLabel(entry) .. " slot: " .. itemName(id)
+                .. (not pick and " (automatic)" or (pick == id and " (your pick)" or " (your pick " .. itemName(pick) .. " is out)")))
+                or itemName(id)
+            out(string.format("  %d. %s [%d] - %s, %d in bags", i, name, id,
+                kind == "weapon" and ("weapon, " .. (weaponSlot(entry) == 17 and "off hand" or "main hand"))
+                or kind == "buff" and ("buff" .. (reminds(entry) and "" or ", no orange glow"))
                 or kind == "none" and "no lasting buff" or "buff not learned yet",
-                (getCount and getCount(id)) or 0))
+                itemCount(id)))
         end
     end
 
@@ -1069,25 +1257,27 @@ function R.applyPreset(key, mode)
     for _, which in ipairs({ "raid", "stims" }) do
         local c = BARS[which].char()
         if mode == "replace" then wipe(c.items) end
+        if mode == "replace" then wipe(c.opts) end
         local have = {}
-        for _, id in ipairs(c.items) do have[id] = true end
+        for _, e in ipairs(c.items) do have[e] = true end
         for _, id in ipairs(p[which] or {}) do
-            if not have[id] then
-                c.items[#c.items + 1] = id
-                have[id] = true
+            local entry = entryFor(id) -- items that share a slot land in one icon
+            if not have[entry] and not isFood(id) then
+                c.items[#c.items + 1] = entry
+                have[entry] = true
                 added = added + 1
-                if p.opts and p.opts[id] and not c.opts[id] then
-                    c.opts[id] = {}
-                    for k, v in pairs(p.opts[id]) do c.opts[id][k] = v end
+                if p.opts and p.opts[id] and not c.opts[entry] then
+                    c.opts[entry] = {}
+                    for k, v in pairs(p.opts[id]) do c.opts[entry][k] = v end
                 end
-                if requestItem then pcall(requestItem, id) end
             end
+            if requestItem then pcall(requestItem, id) end
         end
     end
     if mode == "replace" then
         out("raid bar and raid stims bar set to the " .. p.name .. " preset. Right-click an icon to remove what you don't use.")
     else
-        out(p.name .. " preset: added " .. added .. " item(s) to your raid bar and raid stims bar.")
+        out(p.name .. " preset: added " .. added .. " icon(s) to your raid bar and raid stims bar.")
     end
     R.refreshAll()
 end
@@ -1177,7 +1367,11 @@ ev:SetScript("OnEvent", function(_, event, a1, _, a3)
         if aurasLocked then R.visualsAll(); return end -- learning waits for a fight-free use
         -- one of your bar items was used: if its buff never shows up, it's an instant item (no glow)
         for _, B in ipairs(BAR_LIST) do
-            for _, id in ipairs(B.char().items) do
+            local ids = {}
+            for _, entry in ipairs(B.char().items) do
+                for _, mid in ipairs(members(entry)) do ids[#ids + 1] = mid end
+            end
+            for _, id in ipairs(ids) do
                 if kindOf(id) == "unknown" then
                     local _, sID = GetItemSpell(id)
                     if sID == a3 then
