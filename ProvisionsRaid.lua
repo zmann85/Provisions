@@ -900,6 +900,7 @@ local function newBar(cfg)
             bar:StopMovingOrSizing()
             savePos()
             applyAnchor()
+            if NS.placeBarButtons then NS.placeBarButtons(bar) end
         end
         bar:SetScript("OnDragStart", bar.startMove)
         bar:SetScript("OnDragStop", bar.stopMove)
@@ -1340,6 +1341,7 @@ local function newBar(cfg)
         if unlocked then bar.edges:SetColor(ar, ag, ab, 1) else bar.edges:SetColor(1, 1, 1, 0.15) end
         bar.dragLabel:SetShown(unlocked)
         bar.lockBtn:SetShown(unlocked)
+        if NS.placeBarButtons then NS.placeBarButtons(bar) end
         bar.gearBtn:SetShown(unlocked)
         local length = BAR_GAP + math.max(n, 1) * (size + BAR_GAP)
         if grow == "UP" or grow == "DOWN" then bar:SetSize(size + BAR_GAP * 2, length)

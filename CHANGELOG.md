@@ -14,6 +14,7 @@
 - Each stims slot has a macro (StimPotion, StimPotion2, StimPotion3, StimSapper, StimBomb, StimAntiVenom) that always uses what the slot shows. Shift + drag a slot to put its macro on your action bars.
 - Raid bar and raid stims bar each have their own icon size (Raid bar tab). Until you change it, a bar follows the item bar's icon size.
 - The Buff food button glows green and shows the time left while you're Well Fed.
+- Fix: a bar moved to the very top of the screen shows its lock and settings buttons below it instead of off screen.
 - Settings: a Poisons page in the Raid bar tab (show, glow, lock, grow direction), and `/prov poisons` (lock, unlock, show, hide, auto).
 
 ## v1.7

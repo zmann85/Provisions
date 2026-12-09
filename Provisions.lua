@@ -81,6 +81,21 @@ end
 local LAST_BAG = NUM_TOTAL_EQUIPPED_BAG_SLOTS
     or ((NUM_BAG_SLOTS or 4) + (NUM_REAGENTBAG_SLOTS or ((Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag) and 1 or 0)))
 
+-- A bar's lock and gear buttons (and its "drag to move" label) sit above it, or below it when the bar is so
+-- close to the top of the screen that they'd be out of reach. Used by every Provisions bar.
+NS.placeBarButtons = function(b)
+    if not (b and b.lockBtn) then return end
+    local top, screenTop = b:GetTop(), UIParent:GetTop()
+    local below = false
+    if top and screenTop then
+        local need = 3 + (b.lockBtn:GetHeight() or 18) + 2 -- room the buttons take above the bar
+        below = (top + need) * b:GetEffectiveScale() > screenTop * UIParent:GetEffectiveScale()
+    end
+    b.lockBtn:ClearAllPoints()
+    if below then b.lockBtn:SetPoint("TOPRIGHT", b, "BOTTOMRIGHT", 0, -3)
+    else b.lockBtn:SetPoint("BOTTOMRIGHT", b, "TOPRIGHT", 0, 3) end
+end
+
 local function bagSlots(bag)
     if C_Container and C_Container.GetContainerNumSlots then return C_Container.GetContainerNumSlots(bag) end
     return GetContainerNumSlots(bag)
@@ -1302,6 +1317,7 @@ local function buildBar()
         bar:StopMovingOrSizing()
         saveBarPos()
         applyBarAnchor()
+        NS.placeBarButtons(bar)
     end
     bar:SetScript("OnDragStart", startMove)
     bar:SetScript("OnDragStop", stopMove)
@@ -1580,6 +1596,7 @@ barRefresh = function()
     if unlocked then bar.edges:SetColor(ar, ag, ab, 1) else bar.edges:SetColor(1, 1, 1, 0.15) end
     bar.dragLabel:SetShown(unlocked)
     bar.lockBtn:SetShown(unlocked)
+    NS.placeBarButtons(bar)
     bar.gearBtn:SetShown(unlocked)
     if n == 0 and not unlocked then bar:Hide(); return end
     -- raid bar buttons: a small pair just outside the growing end, stacked across the bar

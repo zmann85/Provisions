@@ -265,7 +265,10 @@ local function buildBar()
     bar:EnableMouse(true)
     bar:RegisterForDrag("LeftButton")
     local function startMove() if not db().locked and not InCombatLockdown() then bar:StartMoving() end end
-    local function stopMove() bar:StopMovingOrSizing(); savePos(); applyAnchor() end
+    local function stopMove()
+        bar:StopMovingOrSizing(); savePos(); applyAnchor()
+        if NS.placeBarButtons then NS.placeBarButtons(bar) end
+    end
     bar:SetScript("OnDragStart", startMove)
     bar:SetScript("OnDragStop", stopMove)
     bar:SetScript("OnMouseUp", function(_, button) if button == "LeftButton" and IsAltKeyDown() then unlock() end end)
@@ -471,6 +474,7 @@ local function layout()
     if b.locked then bar.edges:SetColor(1, 1, 1, 0.15) else bar.edges:SetColor(ar, ag, ab, 1) end
     bar.dragLabel:SetShown(not b.locked)
     bar.lockBtn:SetShown(not b.locked)
+    if NS.placeBarButtons then NS.placeBarButtons(bar) end
     bar.gearBtn:SetShown(not b.locked)
     local length = BAR_GAP + #SLOTS * (size + BAR_GAP)
     if grow == "UP" or grow == "DOWN" then bar:SetSize(size + BAR_GAP * 2, length)
