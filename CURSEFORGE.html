@@ -1,4 +1,4 @@
-<p style="text-align:center;"><strong><span style="font-size:18px;">One button to eat, drink, potion or bandage, always with the best item in your bags. Plus raid bars for your flasks, elixirs and stims.</span></strong></p>
+<p style="text-align:center;"><strong><span style="font-size:18px;">One button to eat, drink, potion or bandage, always with the best item in your bags. Plus raid bars for your flasks, elixirs and stims, and a poison bar for rogues.</span></strong></p>
 
 <p>Provisions keeps a few general macros pointed at the right consumable. When you loot new food, level up or run out of a stack, <strong>the buttons update themselves</strong>. Put them on your bars once and never think about it again.</p>
 
@@ -46,6 +46,7 @@
 <li><strong>Click</strong> an icon to use the item, <strong>right-click</strong> to pick a specific item for that slot</li>
 <li>Choose which item types appear, plus icon size and grow direction</li>
 <li>Lock it or make it click-through. <strong>Alt + click</strong> unlocks it any time</li>
+<li>A <strong>BuffFood</strong> icon that glows green with the time left while you're Well Fed</li>
 <li>Two small buttons at its end show or hide the raid bars</li>
 </ul>
 <p style="text-align:center;"><img src="https://raw.githubusercontent.com/zmann85/Provisions/main/media/item-bar.png" alt="Item bar with the right-click list open" width="502"></p>
@@ -54,17 +55,41 @@
 <hr>
 
 <h2>Raid bars</h2>
-<p>Two more bars for your own raid consumables, a separate list for each character:</p>
+<p>Two more bars for your own raid consumables, a separate setup for each character.</p>
+
+<h3>Raid bar: lasting buffs</h3>
+<p>Flasks, elixirs, juju, world buffs, Blasted Lands buffs, scrolls, weapon oils and stones, and Dragonbreath Chili. (Buff food stays on the item bar's BuffFood button.)</p>
 <ul>
-<li><strong>Raid bar</strong>: lasting buffs like flasks, elixirs, buff food, juju, world buffs, scrolls, weapon oils and stones</li>
-<li><strong>Raid stims bar</strong>: short-use items for certain fights, like protection potions, Free Action and Stoneshield</li>
-</ul>
-<ul>
-<li><strong>Drag</strong> an item from your bags onto a bar to add it, <strong>click</strong> to use it. Oils, stones and poisons go straight onto your weapon</li>
+<li><strong>Drag</strong> an item from your bags onto the bar to add it, <strong>click</strong> to use it. Oils and stones go straight onto your weapon</li>
+<li><strong>One icon per slot:</strong> items that do the same job share one icon. Only one weapon oil, one flask, one Blasted Lands buff or one potion per protection school can be up, so <strong>right-click</strong> the icon to pick which one it uses, or leave it on Automatic</li>
 <li>Items you've run out of stay greyed out with 0, as a restock reminder</li>
 <li>An icon <strong>pulses orange</strong> when you carry the item but its buff isn't on you (in raids), and gets a <strong>green frame</strong> with the time left while the buff is up</li>
-<li><strong>Right-click</strong> an icon to move it, remove it or switch its glow. <strong>Presets</strong> fill both bars at once, starting with Protection Paladin</li>
-<li>Works in any game language: the buff is read from the game, not from tooltip text</li>
+</ul>
+
+<h3>Raid stims bar: fight items</h3>
+<p>All potions share one cooldown, so this bar has a few fixed slots instead of a long list:</p>
+<ul>
+<li><strong>Potion</strong> slot, plus up to two more if you want other potions one click away</li>
+<li><strong>Sapper charge</strong>, <strong>bomb</strong> and <strong>anti-venom</strong> slots, shown only while you carry one</li>
+<li><strong>Right-click</strong> a slot to pick its item from what you carry</li>
+<li>Every slot has a macro (StimPotion, StimSapper, StimBomb, StimAntiVenom...). <strong>Shift + drag</strong> a slot to put it on your action bars</li>
+</ul>
+
+<h3>Presets</h3>
+<ul>
+<li>Fill both bars at once with a preset. Built in: <strong>Protection Paladin</strong></li>
+<li><strong>Save your own:</strong> your current bars, slot picks and options become a preset that all your characters can load</li>
+<li><strong>Share them:</strong> export a preset as a string and paste it to guildmates, who import it in one click</li>
+</ul>
+<p>Works in any game language: buffs are read from the game, not from tooltip text.</p>
+
+<hr>
+
+<h2>Poison bar (rogues)</h2>
+<ul>
+<li>Two buttons, <strong>main hand</strong> and <strong>off hand</strong>: click to apply the poison</li>
+<li>Shows how many you carry and the time left on each weapon, and <strong>pulses</strong> when a weapon has no poison on it</li>
+<li>Automatic: best Instant Poison on the main hand, best Deadly Poison on the off hand. <strong>Right-click</strong> to pick any other poison</li>
 </ul>
 
 <hr>
@@ -75,9 +100,9 @@
 <li><strong>Item order</strong>: your buttons to drag onto your bars, and strongest or weakest first per group</li>
 <li><strong>Options</strong>: one or two food &amp; drink buttons, conjured first, skip buff food</li>
 <li><strong>Item bar</strong>: what the bar shows, how it looks and how it behaves</li>
-<li><strong>Raid bar</strong>: a page each for the raid bar and the raid stims bar, plus presets</li>
+<li><strong>Raid bar</strong>: pages for the raid bar, the raid stims bar and the poison bar, plus presets (load, save, import), each bar with its own icon size</li>
 </ul>
-<p>Options and the bar layout are shared by all your characters. Item order, bar items, right-click picks and the raid bar lists are saved per character.</p>
+<p>Options, the bar layout and your own presets are shared by all your characters. Item order, bar items, right-click picks and the raid bar lists are saved per character.</p>
 <p style="text-align:center;"><img src="https://raw.githubusercontent.com/zmann85/Provisions/main/media/settings-appearance.png" alt="Item bar settings: appearance" width="360"> <img src="https://raw.githubusercontent.com/zmann85/Provisions/main/media/settings-behaviour.png" alt="Item bar settings: behaviour" width="350"></p>
 
 <h3>Commands</h3>
@@ -85,7 +110,8 @@
 <tbody>
 <tr><td><code>/prov</code></td><td>Open the settings window</td></tr>
 <tr><td><code>/prov info</code></td><td>Show what each button currently uses</td></tr>
-<tr><td><code>/prov raid</code>, <code>/prov stims</code></td><td>Raid bar and raid stims commands (add, list, clear, preset)</td></tr>
+<tr><td><code>/prov raid</code>, <code>/prov stims</code></td><td>Raid bar and raid stims commands (add, list, clear, preset, save, export, import, delete)</td></tr>
+<tr><td><code>/prov poisons</code></td><td>Poison bar commands (lock, unlock, show, hide, auto)</td></tr>
 <tr><td><code>/prov resetbar</code></td><td>Move all bars back to the centre</td></tr>
 <tr><td><code>/prov minimap</code></td><td>Show or hide the minimap button</td></tr>
 <tr><td><code>/prov reset</code></td><td>Factory reset</td></tr>
