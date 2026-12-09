@@ -1,7 +1,9 @@
 # Provisions
 
 ## v1.8.1
-- Fix: the presets menu opens on top of the settings window (it was drawn underneath it), and below the Load button there. It's split into clear sections: built-in presets, your presets (with load, export and delete), and save or import.
+- Presets in the settings (Raid bar tab) are clearer: the row shows which preset is selected (the one this character last loaded or saved) and has four buttons: Load, Save, Export and Import. Export gives your raid bars as they are now as a string to share.
+- The Load menu only lists presets, built-in and your own, with the selected one marked. Deleting one of yours is at the bottom of it.
+- Fix: the presets menu opens on top of the settings window (it was drawn underneath it).
 - The Protection Paladin preset's description now lists what it loads.
 
 ## v1.8

@@ -647,24 +647,45 @@ local function openPicker(owner, ids, current, size, vertical, onPick)
     picker:Show()
 end
 
-local function presetMenu(owner, vertical)
+-- loadOnly: the settings' Load button (Save, Export and Import have their own buttons there)
+local function presetMenu(owner, vertical, loadOnly)
     local ar, ag, ab = accent()
     local color = string.format("|cff%02x%02x%02x", math.floor(ar * 255 + 0.5), math.floor(ag * 255 + 0.5), math.floor(ab * 255 + 0.5))
+    local selected = R.selectedPreset()
+    local function label(name, tag)
+        local text = name
+        if tag then text = text .. "  |cff9d9d9d" .. tag .. "|r" end
+        if name == selected then text = color .. name .. "|r  " .. color .. "(selected)|r" .. (tag and ("  |cff9d9d9d" .. tag .. "|r") or "") end
+        return text
+    end
     local entries = { { "Load onto both raid bars:", nil, header = true } }
     for _, p in ipairs(PRESETS) do
-        entries[#entries + 1] = { p.name .. "  |cff9d9d9d(built in)|r", function() R.askPreset(p.key) end, indent = true }
+        entries[#entries + 1] = { label(p.name, "built in"), function() R.askPreset(p.key) end, indent = true }
     end
     local mine = R.userPresets()
-    if #mine > 0 then
-        entries[#entries + 1] = { "Your presets (load, export, delete):", nil, header = true }
-        for _, p in ipairs(mine) do
-            local name = p.name
-            entries[#entries + 1] = { color .. name .. "|r  >", function() R.userPresetMenu(owner, name, vertical) end, indent = true }
-        end
+    for _, p in ipairs(mine) do
+        local name = p.name
+        entries[#entries + 1] = { label(name), function() R.askPreset(name) end, indent = true }
     end
-    entries[#entries + 1] = { "More:", nil, header = true }
-    entries[#entries + 1] = { "Save these bars as a preset...", function() R.askSave() end, indent = true }
-    entries[#entries + 1] = { "Import a preset string...", function() R.importBox() end, indent = true }
+    if not loadOnly then
+        entries[#entries + 1] = { "More:", nil, header = true }
+        entries[#entries + 1] = { "Save these bars as a preset...", function() R.askSave(R.selectedPreset()) end, indent = true }
+        entries[#entries + 1] = { "Export these bars...", function() R.exportCurrent() end, indent = true }
+        entries[#entries + 1] = { "Import a preset string...", function() R.importBox() end, indent = true }
+    end
+    if #mine > 0 then
+        entries[#entries + 1] = { "|cffff6060Delete one of yours...|r", function()
+            local del = {}
+            for _, p in ipairs(R.userPresets()) do
+                local name = p.name
+                del[#del + 1] = { name, function()
+                    local dialog = StaticPopup_Show("PROVISIONS_RAID_PRESET_DELETE", name)
+                    if dialog then dialog.data = name end
+                end }
+            end
+            showMenu(owner, "Delete a preset", del, vertical)
+        end, indent = not loadOnly }
+    end
     showMenu(owner, "Raid bar presets", entries, vertical)
 end
 R.presetMenu = presetMenu
@@ -1680,6 +1701,7 @@ function R.applyPreset(key, mode)
     else
         out(p.name .. " preset: added " .. added .. " icon(s) or slot pick(s) to your raid bar and raid stims bar.")
     end
+    R.setSelected(p.name)
     R.refreshAll()
 end
 
@@ -1712,6 +1734,27 @@ function R.savePreset(name)
     if name == "" then out("give the preset a name"); return end
     if #name > 40 then name = name:sub(1, 40) end
     if builtinNamed(name) then out("\"" .. name .. "\" is a built-in preset - pick another name"); return end
+    local p = R.fromBars(name)
+    if not p then
+        out("your raid bar is empty and no raid stims slot has a pick - nothing to save"); return
+    end
+    local list = R.userPresets()
+    local i = userIndex(name)
+    if i then
+        p.name = list[i].name -- keep how you wrote it first
+        list[i] = p
+        name = p.name
+        out("preset \"" .. name .. "\" updated: " .. summary(p) .. ".")
+    else
+        list[#list + 1] = p
+        out("preset \"" .. name .. "\" saved for all your characters: " .. summary(p) .. ".")
+    end
+    R.setSelected(name)
+    return p
+end
+
+-- this character's bars as a preset table (nil when both are empty)
+function R.fromBars(name)
     local raidC, stimsC = BARS.raid.char(), BARS.stims.char()
     local p = { name = name, raid = {}, raidOpts = {}, stimPicks = {}, potionSlots = stimsC.potionSlots or 1 }
     for _, e in ipairs(raidC.items) do
@@ -1728,21 +1771,27 @@ function R.savePreset(name)
             p.stimPicks[entry] = o.pick
         end
     end
-    if #p.raid == 0 and next(p.stimPicks) == nil then
-        out("your raid bar is empty and no raid stims slot has a pick - nothing to save"); return
-    end
-    local list = R.userPresets()
-    local i = userIndex(name)
-    if i then
-        p.name = list[i].name -- keep how you wrote it first
-        list[i] = p
-        name = p.name
-        out("preset \"" .. name .. "\" updated: " .. summary(p) .. ".")
-    else
-        list[#list + 1] = p
-        out("preset \"" .. name .. "\" saved for all your characters: " .. summary(p) .. ". Right-click + on the raid bar to load or export it.")
-    end
+    if #p.raid == 0 and next(p.stimPicks) == nil then return end
     return p
+end
+
+-- the preset this character last loaded or saved (shown in the settings)
+function R.setSelected(name)
+    ProvisionsCharDB = ProvisionsCharDB or {}
+    ProvisionsCharDB.preset = name
+    if NS.panelRefresh then NS.panelRefresh() end
+end
+function R.selectedPreset()
+    local name = ProvisionsCharDB and ProvisionsCharDB.preset
+    local p = name and R.findPreset(name)
+    return p and p.name
+end
+-- Export: your bars as they are now, under the selected preset's name
+function R.exportCurrent()
+    local name = R.selectedPreset() or ((UnitName and UnitName("player") or "My") .. "'s raid bars")
+    local p = R.fromBars(name)
+    if not p then out("your raid bars are empty - nothing to export"); return end
+    R.exportBox(p)
 end
 
 function R.deletePreset(name)
@@ -1750,6 +1799,7 @@ function R.deletePreset(name)
     if not i then out("no preset of yours called \"" .. tostring(name) .. "\""); return end
     local p = table.remove(R.userPresets(), i)
     out("preset \"" .. p.name .. "\" deleted")
+    if NS.panelRefresh then NS.panelRefresh() end
 end
 
 StaticPopupDialogs["PROVISIONS_RAID_PRESET_DELETE"] = {
@@ -1976,7 +2026,7 @@ end
 function R.askSave(name)
     textBox("Save as a preset",
         "Saves this character's raid bar (icons, slot picks, hand, glow) and raid stims slots. Your presets work on all your characters. Using a name you already have updates that preset.",
-        name or "", "Save", function(text)
+        (name and not builtinNamed(name)) and name or "", "Save", function(text)
             if trim(text) == "" then boxError("Type a name for the preset."); return false end
             if builtinNamed(text) then boxError("\"" .. trim(text) .. "\" is a built-in preset - pick another name."); return false end
             return R.savePreset(text) ~= nil
@@ -1984,7 +2034,7 @@ function R.askSave(name)
 end
 function R.exportBox(p)
     textBox("Export: " .. p.name,
-        "Press Ctrl+C to copy the string, then share it. Others paste it via Import a preset string (right-click + on the raid bar).",
+        "Your raid bar and raid stims bar as they are now. Press Ctrl+C to copy the string, then share it. Others paste it with Import (Provisions settings, Raid bar tab).",
         R.encodePreset(p), "Close", nil, true)
 end
 function R.importBox()
