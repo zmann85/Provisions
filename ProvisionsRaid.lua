@@ -85,9 +85,9 @@ PRESETS[#PRESETS + 1] = {
         247755, -- Elixir of Minor Force
         21546,  -- Elixir of Holy Power
         250329, -- Elixir of the Phalanx
-        8411,   -- Lung Juice Cocktail (Blasted Lands, +25 Stamina)  } Blasted Lands buffs,
-        8410,   -- R.O.I.D.S. (Blasted Lands, +25 Strength)          } not on the
-        8412,   -- Ground Scorpok Assay (Blasted Lands, +25 Agility) } GoldSense list
+        8411,   -- Lung Juice Cocktail (+25 Stamina)     } Blasted Lands buffs, not on the GoldSense list.
+        8410,   -- R.O.I.D.S. (+25 Strength)             } Only one can be up at a time, so they share
+        8412,   -- Ground Scorpok Assay (+25 Agility)    } one slot (right-click to pick)
         12217,  -- Dragonbreath Chili
         9088,   -- Gift of Arthas
         21151,  -- Rumsey Rum Black Label
@@ -258,6 +258,8 @@ local SLOT_GROUPS = {
     { key = "mageblood",   label = "Mageblood",                         ids = { 250341, 20007 } },
     { key = "arcane",      label = "Arcane elixir",                     ids = { 13454, 9155 } },
     { key = "agility",     label = "Agility elixir",                    ids = { 13452, 9187 } },
+    -- Blasted Lands buffs exclude each other: only one can be up at a time
+    { key = "blasted",     label = "Blasted Lands buff",                ids = { 8410, 8412, 8411, 8423, 8424 } },
     { key = "prot_fire",   label = "Fire protection",                   ids = { 13457, 6049 } },
     { key = "prot_frost",  label = "Frost protection",                  ids = { 13456, 6050 } },
     { key = "prot_nature", label = "Nature protection",                 ids = { 13458, 6052 } },
