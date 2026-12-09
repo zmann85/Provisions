@@ -1,7 +1,7 @@
 # Provisions
 
 ## v1.8.3
-- Raid bars in combat: a potion or other buff item you use during a fight now shows as active with its time left, like out of combat. The game hides buffs during fights, so Provisions goes by what you click: a raid bar or stims slot, an item on your action bars, or a macro that uses an item (like StimPotion). It learns how long each buff lasts the first time it sees that buff out of combat; until then the slot shows green without a timer. A click on an item still on cooldown doesn't count.
+- Raid bars in combat: a potion or other buff item you use during a fight now shows as active with its time left, like out of combat. The game hides buffs during fights, so Provisions goes by what you click: a raid bar or stims slot, an item on your action bars, or a macro that uses an item (like StimPotion). The time comes from the item's tooltip ("for 2 min", "Lasts 1 hour"), and once Provisions has seen the buff itself out of combat, from the buff. Without either (other client languages, before the first use) the slot shows green without a timer. A click on an item still on cooldown doesn't count.
 
 ## v1.8.2
 - Settings, Raid stims page: a Macros row with one icon per stims slot macro (StimPotion, StimSapper, StimBomb, StimAntiVenom...). Drag them onto your action bars, like the buttons on the Item order tab. Each icon shows what its slot uses now; a macro for a slot you don't carry yet is made when you drag it.

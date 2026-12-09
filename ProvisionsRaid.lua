@@ -247,10 +247,66 @@ local function buffState(id, hand)
     return false
 end
 
+-- How long an item's buff lasts, from its tooltip ("... for 2 min.", "Lasts 1 hour."; English client).
+-- The duration seen on the real buff (learned().dur) wins over this.
+local tipDur = {} -- [itemID] = seconds, or false (no duration on the tooltip)
+local UNIT_SECONDS = { sec = 1, secs = 1, second = 1, seconds = 1, min = 60, mins = 60, minute = 60, minutes = 60,
+                       hr = 3600, hrs = 3600, hour = 3600, hours = 3600 }
+local scanTip
+local function tooltipLinesByID(id)
+    local lines = {}
+    if C_TooltipInfo and C_TooltipInfo.GetItemByID then
+        local data = C_TooltipInfo.GetItemByID(id)
+        if data and data.lines then
+            for _, l in ipairs(data.lines) do if l.leftText then lines[#lines + 1] = l.leftText end end
+            return lines
+        end
+    end
+    if not scanTip then
+        scanTip = CreateFrame("GameTooltip", "ProvisionsRaidScanTip", nil, "GameTooltipTemplate")
+        scanTip:SetOwner(WorldFrame, "ANCHOR_NONE")
+    end
+    scanTip:ClearLines()
+    scanTip:SetItemByID(id)
+    for i = 1, scanTip:NumLines() do
+        local fs = _G["ProvisionsRaidScanTipTextLeft" .. i]
+        local t = fs and fs:GetText()
+        if t then lines[#lines + 1] = t end
+    end
+    return lines
+end
+local function durationFromText(text)
+    local secs
+    -- the last "for <n> <unit>" / "lasts <n> <unit>" on the line ("12 mana per 5 sec for 1 hour" = 1 hour)
+    for n, unit in text:lower():gmatch("for%s+(%d+)%s*(%a+)") do
+        if UNIT_SECONDS[unit] then secs = tonumber(n) * UNIT_SECONDS[unit] end
+    end
+    for n, unit in text:lower():gmatch("lasts%s+(%d+)%s*(%a+)") do
+        if UNIT_SECONDS[unit] then secs = tonumber(n) * UNIT_SECONDS[unit] end
+    end
+    return secs
+end
+local function tooltipDuration(id)
+    if not id then return nil end
+    if tipDur[id] ~= nil then return tipDur[id] or nil end
+    local ok, lines = pcall(tooltipLinesByID, id)
+    if not ok or not lines or #lines == 0 then return nil end -- not loaded yet: try again later
+    for _, line in ipairs(lines) do
+        if not isSecret(line) and line:find("^Use:") then
+            local secs = durationFromText(line)
+            tipDur[id] = secs or false
+            return secs
+        end
+    end
+    if #lines > 1 then tipDur[id] = false end
+    return nil
+end
+R.tooltipDuration = tooltipDuration
+
 -- an item spell was cast while auras are secret: remember it so its icon counts as active
-local function noteUsedInFight(spellID, at)
+local function noteUsedInFight(spellID, at, itemID)
     if not (aurasLocked and spellID) or isSecret(spellID) then return end
-    local dur = learned().dur[spellID]
+    local dur = learned().dur[spellID] or tooltipDuration(itemID)
     local untilNew = dur and ((at or GetTime()) + dur) or 0
     local old = usedInFight[spellID]
     if old == nil or (untilNew > 0 and (old == 0 or untilNew > old)) then usedInFight[spellID] = untilNew end
@@ -1617,6 +1673,9 @@ function R.refreshAll()
     R.visualsAll()
     if NS.refreshBarToggles then pcall(NS.refreshBarToggles) end
     if NS.panelRefresh then pcall(NS.panelRefresh) end -- macro icons in the settings follow your bags
+    if not InCombatLockdown() and BARS.stims and BARS.stims.macroList then -- read potion durations before fights
+        for _, m in ipairs(BARS.stims.macroList()) do if m.id then tooltipDuration(m.id) end end
+    end
 end
 function R.isShown(key) return BARS[key] and BARS[key].isShown() end
 function R.toggleShown(key) if BARS[key] then BARS[key].toggleShown() end end
@@ -2129,7 +2188,7 @@ function R.noteItemUse(id)
         if start == 0 then return end -- nothing happened
         if aurasLocked or aurasSecretNow() then
             aurasLocked = true
-            noteUsedInFight(sID, clicked)
+            noteUsedInFight(sID, clicked, id)
         else
             pcall(scanAuras)
         end
