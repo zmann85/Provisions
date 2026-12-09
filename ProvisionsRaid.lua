@@ -75,7 +75,7 @@ PRESETS[#PRESETS + 1] = {
     key = "protpaladin", name = "Protection Paladin", short = "Prot Paladin",
     note = "Tank raid day: flasks, elixirs, Blasted Lands buff, weapon oil, Stoneshield, sapper and dynamite.",
     raid = {
-        13510,  -- Flask of the Titans (not stocked yet)
+        13510,  -- Flask of the Titans
         13452,  -- Elixir of the Mongoose
         12820,  -- Winterfall Firewater
         13454,  -- Greater Arcane Elixir
