@@ -1,5 +1,8 @@
 # Provisions
 
+## v1.8.2
+- Settings, Raid stims page: a Macros row with one icon per stims slot macro (StimPotion, StimSapper, StimBomb, StimAntiVenom...). Drag them onto your action bars, like the buttons on the Item order tab. Each icon shows what its slot uses now; a macro for a slot you don't carry yet is made when you drag it.
+
 ## v1.8.1
 - Presets in the settings (Raid bar tab) are clearer: the row shows which preset is selected (the one this character last loaded or saved) and has four buttons: Load, Save, Export and Import. Export gives your raid bars as they are now as a string to share.
 - The Load menu only lists presets, built-in and your own, with the selected one marked. Deleting one of yours is at the bottom of it.

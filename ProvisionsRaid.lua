@@ -794,6 +794,30 @@ local function newBar(cfg)
             out("created macro(s) " .. table.concat(created, ", ") .. ". Shift + drag a raid stims slot onto your action bars to place its macro (they're also in /macro).")
         end
     end
+    -- the slot macros for the settings window: what each uses now, and making one on demand
+    if cfg.fixed then
+        function B.macroList()
+            local resolved = resolveFixed()
+            local list, potions = {}, 0
+            for _, e in ipairs(fixedEntries()) do
+                local kind = slotKind(e)
+                local label = STIM_LABEL[kind] or "Item"
+                if kind == "potion" then potions = potions + 1; label = "Potion slot " .. potions end
+                list[#list + 1] = { name = MACRO_OF[e], label = label, id = resolved[e] }
+            end
+            return list
+        end
+        function B.ensureMacro(name)
+            if InCombatLockdown() or not (NS.setMacro and NS.macroBody) then return end
+            local resolved = resolveFixed()
+            for e, n in pairs(MACRO_OF) do
+                if n == name then
+                    local kind = slotKind(e)
+                    NS.setMacro(name, NS.macroBody(resolved[e], (STIM_LABEL[kind] or "item"):lower()), true)
+                end
+            end
+        end
+    end
     -- an item for a slot: dropped on it, or /prov stims add (first fitting slot)
     local function putInSlot(entry, id)
         local kind = stimKindOf(id)
@@ -1574,6 +1598,7 @@ function R.refreshAll()
     for _, B in ipairs(BAR_LIST) do B.refresh() end
     R.visualsAll()
     if NS.refreshBarToggles then pcall(NS.refreshBarToggles) end
+    if NS.panelRefresh then pcall(NS.panelRefresh) end -- macro icons in the settings follow your bags
 end
 function R.isShown(key) return BARS[key] and BARS[key].isShown() end
 function R.toggleShown(key) if BARS[key] then BARS[key].toggleShown() end end
@@ -2066,6 +2091,9 @@ function R.userPresetMenu(owner, name, vertical)
 end
 
 ---------------------------------------------------------------- settings (used by the settings window)
+function R.stimMacros() return BARS.stims.macroList() end
+function R.ensureStimMacro(name) BARS.stims.ensureMacro(name) end
+
 -- keys: raidShow, raidGlow, raidLock, raidGrow, raidSize, stimsShow, stimsPotions, stimsGlow, stimsLock, stimsGrow, stimsSize
 local function split(key)
     local which, what = key:match("^(raid)(%u%a*)$")

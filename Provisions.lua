@@ -626,6 +626,7 @@ local OPTIONS = {
     { kind = "raidPreset", label = "Presets",           desc = "Load fills both raid bars. Save keeps your bars as a preset for all your characters. Export and Import share presets as text." },
     { header = "RAID STIMS", sub = 2 }, -- second page of the Raid bar tab
     { kind = "stimsShow",  label = "Raid stims bar",    desc = "Fixed slots: potions (one shared cooldown), sapper charge, bomb and anti-venom. Right-click a slot to pick its item." },
+    { kind = "stimsMacros", label = "Macros",           desc = "Drag onto your action bars. Each macro always uses what its slot shows (Shift + drag a slot on the bar works too)." },
     { kind = "stimsPotions", label = "Potion slots",    desc = "One is enough for the shared potion cooldown; a second or third keeps other potions one click away." },
     { kind = "stimsGlow",  label = "Glow",              desc = "Active (default): a steady green frame and the time left while the stim is up. Missing: pulses orange in raids when it isn't." },
     { kind = "stimsLock",  label = "Position",          desc = "Unlock to drag the bar and drop new items on it, then lock it to use them. Alt + click unlocks it too." },
@@ -990,6 +991,64 @@ local function buildPanel()
             show(v)
             sub:SetText(opt.desc)
             self:SetHeight(8 + SEG_H + 8 + 16 + 6 + sub:GetStringHeight() + 10)
+        end
+        elseif opt.kind == "stimsMacros" then
+        -- one draggable icon per raid stims slot macro, like the Item order tab
+        local MICON, GAP = 26, 4
+        local btns = {}
+        for k = 1, 6 do
+            local b = CreateFrame("Button", nil, row)
+            b:SetSize(MICON, MICON)
+            b.tex = b:CreateTexture(nil, "ARTWORK")
+            b.tex:SetPoint("TOPLEFT", 1, -1); b.tex:SetPoint("BOTTOMRIGHT", -1, 1)
+            b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            b.edges = addEdges(b, 1, 1, 1, 0.2, "OVERLAY")
+            b:RegisterForDrag("LeftButton")
+            local function pickup(self)
+                if not self.macro then return end
+                if InCombatLockdown() then
+                    print("|cff33ff99Provisions|r: can't place macros in combat")
+                    return
+                end
+                if NS.raid then NS.raid.ensureStimMacro(self.macro) end -- made on demand for slots you don't carry yet
+                local index = GetMacroIndexByName(self.macro)
+                if index and index > 0 then PickupMacro(index)
+                else print("|cff33ff99Provisions|r: macro \"" .. self.macro .. "\" doesn't exist yet (no free general macro slot?)") end
+            end
+            b:SetScript("OnDragStart", pickup)
+            b:SetScript("OnClick", pickup)
+            b:SetScript("OnEnter", function(self)
+                self.edges:SetColor(ar, ag, ab, 1)
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:AddLine(self.macro or "")
+                GameTooltip:AddLine(self.label or "", 1, 1, 1)
+                local name = self.itemID and GetItemInfo and GetItemInfo(self.itemID)
+                GameTooltip:AddLine("Uses now: " .. (name or "nothing (no item for this slot)"), 0.7, 0.7, 0.7)
+                GameTooltip:AddLine("Drag to your action bars", 0.7, 0.7, 0.7)
+                GameTooltip:Show()
+            end)
+            b:SetScript("OnLeave", function(self)
+                self.edges:SetColor(1, 1, 1, 0.2)
+                GameTooltip:Hide()
+            end)
+            btns[k] = b
+        end
+        function row:Refresh()
+            local list = (NS.raid and NS.raid.stimMacros and NS.raid.stimMacros()) or {}
+            for k, b in ipairs(btns) do
+                local info = list[k]
+                if info then
+                    b.macro, b.label, b.itemID = info.name, info.label, info.id
+                    b.tex:SetTexture(itemIcon(info.id) or MACRO_ICON)
+                    b.tex:SetDesaturated(not info.id)
+                    b.tex:SetAlpha(info.id and 1 or 0.4)
+                    b:ClearAllPoints()
+                    b:SetPoint("TOPRIGHT", row, "TOPRIGHT", -(#list - k) * (MICON + GAP), -6)
+                    b:Show()
+                else b:Hide() end
+            end
+            sub:SetText(opt.desc)
+            self:SetHeight(math.max(ROW_H, 8 + SEG_H + 6 + sub:GetStringHeight() + 10))
         end
         elseif opt.kind == "raidPreset" then
         -- Load (menu of built-in and your presets), Save, Export, Import
