@@ -112,6 +112,7 @@ local function learned()
     local l = ProvisionsDB.raidLearned
     l.buff = l.buff or {}     -- [itemID] = true (gives a buff) / false (doesn't)
     l.weapon = l.weapon or {} -- [itemID] = true (goes on a weapon)
+    l.dur = l.dur or {}       -- [item spellID] = buff duration in seconds, read out of combat (for in-fight timers)
     return l
 end
 
@@ -143,7 +144,8 @@ end
 -- reading through the fight. Items you use from your bags in combat count as active until the fight ends.
 local auraBySpell, auraByName = {}, {}
 local aurasLocked = false   -- true while the game keeps auras secret (combat)
-local usedInFight = {}      -- [item spellID] = true: used during the current lockout
+local usedInFight = {}      -- [item spellID] = expires (GetTime based, 0 = unknown): used during the current lockout
+local itemSpells = {}       -- [spellID] = true: spells of items shown on the bars (their buff durations are learned)
 local isSecret = _G.issecretvalue or function() return false end
 
 local function aurasSecretNow()
@@ -157,18 +159,22 @@ end
 
 local function readAuras(bySpell, byName)
     for i = 1, 40 do
-        local name, spellId, expires
+        local name, spellId, expires, duration
         if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
             local a = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
             if not a then break end
-            name, spellId, expires = a.name, a.spellId, a.expirationTime
+            name, spellId, expires, duration = a.name, a.spellId, a.expirationTime, a.duration
         else
-            local n, _, _, _, _, exp, _, _, _, sid = UnitBuff("player", i)
+            local n, _, _, _, dur, exp, _, _, _, sid = UnitBuff("player", i)
             if not n then break end
-            name, spellId, expires = n, sid, exp
+            name, spellId, expires, duration = n, sid, exp, dur
         end
         if isSecret(name) or isSecret(spellId) or isSecret(expires) then error("secret") end
         expires = expires or 0
+        -- remember how long an item's buff lasts, so a use in combat can show a timer
+        if spellId and itemSpells[spellId] and duration and not isSecret(duration) and duration > 0 then
+            learned().dur[spellId] = math.floor(duration + 0.5)
+        end
         if spellId then bySpell[spellId] = expires end
         if name and byName[name] == nil then byName[name] = expires end
     end
@@ -221,7 +227,12 @@ local function buffState(id, hand)
     if kind == "none" then return nil end
     local sName, sID = nil, nil
     if GetItemSpell then sName, sID = GetItemSpell(id) end
-    if aurasLocked and sID and usedInFight[sID] then return true, 0 end -- used this fight: count it as up
+    if sID and not isSecret(sID) then itemSpells[sID] = true end
+    if aurasLocked and sID and usedInFight[sID] then -- used this fight: up until its learned duration runs out
+        local until_ = usedInFight[sID]
+        if until_ > 0 and until_ < GetTime() then return false end
+        return true, until_
+    end
     local exp = (sID and auraBySpell[sID]) or (sName and auraByName[sName])
     if exp == nil and isWellFed(id) then
         wellFedName = wellFedName or spellName(19705) or "Well Fed"
@@ -237,8 +248,12 @@ local function buffState(id, hand)
 end
 
 -- an item spell was cast while auras are secret: remember it so its icon counts as active
-local function noteUsedInFight(spellID)
-    if aurasLocked and spellID and not isSecret(spellID) then usedInFight[spellID] = true end
+local function noteUsedInFight(spellID, at)
+    if not (aurasLocked and spellID) or isSecret(spellID) then return end
+    local dur = learned().dur[spellID]
+    local untilNew = dur and ((at or GetTime()) + dur) or 0
+    local old = usedInFight[spellID]
+    if old == nil or (untilNew > 0 and (old == 0 or untilNew > old)) then usedInFight[spellID] = untilNew end
 end
 
 ---------------------------------------------------------------- slots: items that fill the same functional slot
@@ -1076,6 +1091,9 @@ local function newBar(cfg)
         local ar, ag, ab = accent()
         local s = CreateFrame("Button", cfg.button .. i, bar, "SecureActionButtonTemplate")
         s:RegisterForClicks("AnyUp")
+        s:HookScript("PostClick", function(self, button)
+            if button == "LeftButton" and self.itemID and self:GetAttribute("type1") then R.noteItemUse(self.itemID) end
+        end)
         s:SetAttribute("useOnKeyDown", false)    -- act on mouse-up like our other handlers
         s:SetAttribute("alt-type1", "macro")     -- Alt + left-click is for unlocking: uses nothing
         s:SetAttribute("alt-macrotext1", "")
@@ -2088,6 +2106,51 @@ function R.userPresetMenu(owner, name, vertical)
             if dialog then dialog.data = p.name end
         end },
     }, vertical)
+end
+
+---------------------------------------------------------------- item uses you click (readable in combat)
+-- The game hides buffs during fights, but which item you clicked is known. A use counts when the item's
+-- cooldown started just now (or the cooldown can't be read); a click on an item still on cooldown doesn't.
+local function cooldownStart(id)
+    if not getItemCooldown then return nil end
+    local ok, start, duration = pcall(getItemCooldown, id)
+    if not ok or isSecret(start) or isSecret(duration) then return nil end
+    return start or 0, duration or 0
+end
+function R.noteItemUse(id)
+    if type(id) ~= "number" or not GetItemSpell then return end
+    local _, sID = GetItemSpell(id)
+    if not sID or isSecret(sID) then return end
+    local clicked = GetTime()
+    local function check(retry)
+        local start, duration = cooldownStart(id)
+        if start == 0 and retry then C_Timer.After(1, function() check(false) end); return end -- cooldown not there yet
+        if start and start > 0 and duration > 1.5 and math.abs(start - clicked) > 1.5 then return end -- was on cooldown
+        if start == 0 then return end -- nothing happened
+        if aurasLocked or aurasSecretNow() then
+            aurasLocked = true
+            noteUsedInFight(sID, clicked)
+        else
+            pcall(scanAuras)
+        end
+        R.visualsAll()
+    end
+    C_Timer.After(0.4, function() check(true) end)
+end
+-- items and item macros used from your action bars
+if hooksecurefunc and _G.UseAction then
+    hooksecurefunc("UseAction", function(slot)
+        pcall(function()
+            local kind, id = GetActionInfo(slot)
+            if isSecret(kind) or isSecret(id) then return end
+            if kind == "item" then R.noteItemUse(id)
+            elseif kind == "macro" and GetMacroInfo then
+                local _, _, body = GetMacroInfo(id)
+                local item = body and not isSecret(body) and tonumber(body:match("/use%s+item:(%d+)"))
+                if item then R.noteItemUse(item) end
+            end
+        end)
+    end)
 end
 
 ---------------------------------------------------------------- settings (used by the settings window)
