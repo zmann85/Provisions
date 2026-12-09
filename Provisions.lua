@@ -618,21 +618,21 @@ local OPTIONS = {
     { kind = "barClick", label = "Click-through when locked", desc = "Clicks go through the bar to the game world (no tooltips). Holding Alt still lets you Alt + click to unlock it." },
     { kind = "barToggles", label = "Raid bar buttons",   desc = "Two small buttons at the end of the item bar that show or hide the raid bar and the raid stims bar." },
     { header = "RAID BAR" },
-    { kind = "raidShow",   label = "Raid bar",          desc = "Your own raid buffs (flasks, elixirs, food, juju...), a list per character. Drag an item from your bags onto the bar to add it; right-click an icon for its options." },
+    { kind = "raidShow",   label = "Raid bar",          desc = "Your raid buffs (flasks, elixirs, juju...), a list per character. Drag items onto the bar; right-click an icon for its options." },
     { kind = "raidGlow",   label = "Glow",              desc = "Missing: pulses orange when you carry the item but its buff isn't on you (in raids). Active: a steady green frame while the buff is up." },
     { kind = "raidLock",   label = "Position",          desc = "Unlock to drag the bar and drop new items on it, then lock it to use them. Alt + click unlocks it too." },
     { kind = "raidGrow",   label = "Grow direction",    desc = "Which way the bar grows from where you placed it." },
     { kind = "raidSize",   label = "Icon size",         desc = "Size of the raid bar's icons. Until you move this, it follows the item bar's icon size." },
-    { kind = "raidPreset", label = "Presets",           desc = "Load fills both raid bars from a preset. Save keeps your bars as your own preset (all characters). Export gives your bars as a string to share; Import adds one someone shared." },
+    { kind = "raidPreset", label = "Presets",           desc = "Load fills both raid bars. Save keeps your bars as a preset for all your characters. Export and Import share presets as text." },
     { header = "RAID STIMS", sub = 2 }, -- second page of the Raid bar tab
-    { kind = "stimsShow",  label = "Raid stims bar",    desc = "Fixed slots for fight items: potions (they all share one cooldown), a sapper charge, a bomb and an anti-venom. Right-click a slot to pick its item." },
+    { kind = "stimsShow",  label = "Raid stims bar",    desc = "Fixed slots: potions (one shared cooldown), sapper charge, bomb and anti-venom. Right-click a slot to pick its item." },
     { kind = "stimsPotions", label = "Potion slots",    desc = "One is enough for the shared potion cooldown; a second or third keeps other potions one click away." },
     { kind = "stimsGlow",  label = "Glow",              desc = "Active (default): a steady green frame and the time left while the stim is up. Missing: pulses orange in raids when it isn't." },
     { kind = "stimsLock",  label = "Position",          desc = "Unlock to drag the bar and drop new items on it, then lock it to use them. Alt + click unlocks it too." },
     { kind = "stimsGrow",  label = "Grow direction",    desc = "Which way the bar grows from where you placed it." },
     { kind = "stimsSize",  label = "Icon size",         desc = "Size of the raid stims bar's icons. Until you move this, it follows the item bar's icon size." },
     { header = "POISONS", sub = 3 }, -- third page of the Raid bar tab
-    { kind = "poisonShow", label = "Poison bar",        desc = "Rogues only. Two buttons, main hand and off hand: click to apply the poison, right-click to pick a different one. Automatic picks your best Instant (main hand) and Deadly (off hand) Poison." },
+    { kind = "poisonShow", label = "Poison bar",        desc = "Rogues only. Main and off hand: click to apply, right-click to pick a poison. Automatic: best Instant (main), Deadly (off)." },
     { kind = "poisonGlow", label = "Glow when missing", desc = "Pulses orange when you carry the poison but that weapon has nothing on it." },
     { kind = "poisonLock", label = "Position",          desc = "Unlock to drag the bar, then lock it to use it. Alt + click unlocks it too." },
     { kind = "poisonGrow", label = "Grow direction",    desc = "Icon size is shared with the item bar (Item bar tab)." },
@@ -927,7 +927,6 @@ local function buildPanel()
         sub:SetWidth(W - PAD * 2 - indent)                               -- full row width
         sub:SetJustifyH("LEFT")
         sub:SetWordWrap(true)
-        if sub.SetMaxLines then sub:SetMaxLines(2) end
 
         if opt.kind == "barSize" or opt.kind == "raidSize" or opt.kind == "stimsSize" then
         -- icon size slider: the item bar's, or one of the raid bars' own

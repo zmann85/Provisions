@@ -5,6 +5,7 @@
 - The Load menu only lists presets, built-in and your own, with the selected one marked. Deleting one of yours is at the bottom of it.
 - Fix: the presets menu opens on top of the settings window (it was drawn underneath it).
 - The Protection Paladin preset's description now lists what it loads.
+- Fix: setting descriptions are no longer cut off after two lines, and the long ones on the Raid bar tab are shorter.
 
 ## v1.8
 - New for rogues: the poison bar. Two buttons, main hand and off hand, each showing the poison it will use, how many you carry and the time left on that weapon. Click to apply the poison, right-click to pick a different one.
