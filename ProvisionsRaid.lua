@@ -68,14 +68,12 @@ known("stim", 250937, 250955, 250954, 9224, 287976)                        -- Sp
 -- Ready-made lists for both bars. Loading one adds what you don't have yet (or replaces your lists).
 -- Your own options per item (glow, hand) are kept.
 local PRESETS = {}
--- From the GoldSense "THIS CHARACTER" raid stock list on Raidnight Ghaan (December 2026): of each line the
--- items you actually carry (or the first one, for a line not stocked yet), without the lines switched off
--- in GoldSense, without mana potions and runes and without buff food (all on the main item bar; Dragonbreath
--- Chili stays, it works on top of Well Fed). Items that share a slot (oils, protection schools) become one
--- selectable icon when loaded.
+-- A protection paladin's raid day: lasting buffs and fight stims, including the new WoW Forever elixirs.
+-- No mana potions, runes or buff food (all on the main item bar; Dragonbreath Chili stays, it works on top
+-- of Well Fed). Items that share a slot (oils, Blasted Lands buffs) become one selectable icon when loaded.
 PRESETS[#PRESETS + 1] = {
     key = "protpaladin", name = "Protection Paladin", short = "Prot Paladin",
-    note = "Tank raid day: what you carry from your GoldSense raid stock, split into lasting buffs and fight stims.",
+    note = "Tank raid day: flasks, elixirs, Blasted Lands buff, weapon oil, Stoneshield, sapper and dynamite.",
     raid = {
         13510,  -- Flask of the Titans (not stocked yet)
         13452,  -- Elixir of the Mongoose
@@ -85,7 +83,7 @@ PRESETS[#PRESETS + 1] = {
         247755, -- Elixir of Minor Force
         21546,  -- Elixir of Holy Power
         250329, -- Elixir of the Phalanx
-        8411,   -- Lung Juice Cocktail (+25 Stamina)     } Blasted Lands buffs, not on the GoldSense list.
+        8411,   -- Lung Juice Cocktail (+25 Stamina)     } Blasted Lands buffs.
         8410,   -- R.O.I.D.S. (+25 Strength)             } Only one can be up at a time, so they share
         8412,   -- Ground Scorpok Assay (+25 Agility)    } one slot (right-click to pick)
         12217,  -- Dragonbreath Chili

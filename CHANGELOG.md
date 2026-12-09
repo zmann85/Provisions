@@ -2,6 +2,7 @@
 
 ## v1.8.1
 - Fix: the presets menu opens on top of the settings window (it was drawn underneath it), and below the Load button there. It's split into clear sections: built-in presets, your presets (with load, export and delete), and save or import.
+- The Protection Paladin preset's description now lists what it loads.
 
 ## v1.8
 - New for rogues: the poison bar. Two buttons, main hand and off hand, each showing the poison it will use, how many you carry and the time left on that weapon. Click to apply the poison, right-click to pick a different one.
@@ -10,7 +11,7 @@
 - Fix: dishes that WoW Forever made "Nutritious" (Well Fed with +5% experience), like Boiled Clams, now count as buff food. Provisions' item table had them as plain food; it now also checks a dish's tooltip for Well Fed, in any client language.
 - Raid bars: items that fill the same slot share one icon. Right-click it to pick which one it uses, or leave it on Automatic (the first one you carry). Slots: weapon oil / stone, flask, Juju Might / Winterfall Firewater, Rumsey Rum, Zanza, Free Action Potion, Mageblood, Arcane elixir, Agility elixir, Blasted Lands buff (R.O.I.D.S., Ground Scorpok Assay, Lung Juice Cocktail, Cerebral Cortex Compound, Gizzard Gum: only one can be up), and one per protection school (Greater and normal potions share it). Dropping an item onto a bar puts it in its slot; existing lists are converted on login.
 - Raid bars: buff food stays on the main item bar's Buff food button and no longer goes on the raid bars (existing entries are taken off with a note in chat). Dragonbreath Chili stays, since it works on top of Well Fed.
-- The Protection Paladin preset is now the raid day list from GoldSense: what a prot paladin carries on raid day, including the new WoW Forever elixirs and potions and the Blasted Lands buffs Lung Juice Cocktail, R.O.I.D.S. and Ground Scorpok Assay. Oils and protection potions load as selectable slots.
+- The Protection Paladin preset is now a prot paladin's raid day list, including the new WoW Forever elixirs and potions and the Blasted Lands buffs Lung Juice Cocktail, R.O.I.D.S. and Ground Scorpok Assay. Oils and protection potions load as selectable slots.
 - Fix: drink, mana potion and rune buttons show for every character that has a mana bar. Provisions used to go by the class name, which on WoW Forever doesn't always match what a character plays.
 - Fix: items in the reagent bag are found too. Dark Runes go there on their own on newer clients, so the Rune button stayed empty.
 - The raid stims bar is now a few fixed slots: a potion slot (all potions share one cooldown), a sapper charge slot and a bomb slot, plus up to two more potion slots if you like (Raid bar tab, Raid stims page). An anti-venom slot (Anti-Venom, Strong and Powerful Anti-Venom; macro StimAntiVenom) joins them. The sapper, bomb and anti-venom slots only show while you carry one. Right-click a slot to pick its item from a list of what you carry, like the item bar; Auto takes the first one you carry. Drop an item on a slot to put it there.
