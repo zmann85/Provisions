@@ -87,7 +87,7 @@ Everything is in one window: `/prov` or the minimap button.
 - **Item order**: your buttons to drag onto your bars, and strongest or weakest first per group
 - **Options**: one or two food & drink buttons, conjured first, skip buff food
 - **Item bar**: what the bar shows, how it looks and how it behaves
-- **Raid bar**: pages for the raid bar, the raid stims bar and the poison bar, plus presets (load, save, import), each bar with its own icon size
+- **Raid bar**: pages for the raid bar, the raid stims bar and the poison bar, plus presets (load, save, export, import), each bar with its own icon size
 
 Options, the bar layout and your own presets are shared by all your characters. Item order, bar items, right-click picks and the raid bar lists are saved per character.
 
@@ -117,5 +117,5 @@ Open an [issue](https://github.com/zmann85/Provisions/issues), or tell Ghaan in 
 1. Put the new version as the first `## vX.Y` heading in `CHANGELOG.md` with its changes, commit and push to main.
 2. GitHub Actions tags the commit, builds the zip, creates the GitHub release and uploads it to CurseForge.
 
-Needs the repository secret `CF_API_KEY`. CurseForge project ID 1738354. The CurseForge description lives in `CURSEFORGE.html` (paste into the editor's source view).
+Needs the repository secret `CF_API_KEY`. CurseForge project ID 1738354. The CurseForge description lives in `CURSEFORGE.md` (paste into the editor with Markdown selected).
 </details>
