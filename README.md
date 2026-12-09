@@ -49,7 +49,7 @@ A small bar shows what each button would use and how many you have left.
 - A **BuffFood** icon that glows green with the time left while you're Well Fed
 - Two small buttons at its end show or hide the raid bars
 
-<p align="center"><img src="media/item-bar.png" width="460" alt="Item bar with the right-click list"></p>
+<p align="center"><img src="media/item-bar.png" width="303" alt="The item bar"> &nbsp; <img src="media/item-bar-pick.png" width="134" alt="Item bar with the right-click list"></p>
 
 ## Raid bars
 Two more bars for your own raid consumables, a separate setup for each character.
@@ -60,11 +60,13 @@ Two more bars for your own raid consumables, a separate setup for each character
 - Items you've run out of stay greyed out with 0, as a restock reminder
 - An icon **pulses orange** when you carry the item but its buff isn't on you (in raids), and gets a **green frame** with the time left while the buff is up
 
+<p align="center"><img src="media/raid-bar.png" width="540" alt="The raid bar"></p>
+
 **Raid stims bar: fight items.** All potions share one cooldown, so this bar has a few fixed slots instead of a long list:
 - **Potion** slot, plus up to two more if you want other potions one click away
 - **Sapper charge**, **bomb** and **anti-venom** slots, shown only while you carry one
 - **Right-click** a slot to pick its item from what you carry
-- Every slot has a macro (StimPotion, StimSapper, StimBomb, StimAntiVenom...). **Shift + drag** a slot to put it on your action bars
+- Every slot has a macro (StimPotion, StimSapper, StimBomb, StimAntiVenom...). **Shift + drag** a slot, or drag its icon from the settings, to put it on your action bars
 
 **Presets**
 - Fill both bars at once with a preset. Built in: **Protection Paladin**
@@ -78,6 +80,8 @@ Works in any game language: buffs are read from the game, not from tooltip text.
 - Shows how many you carry and the time left on each weapon, and **pulses** when a weapon has no poison on it
 - Automatic: best Instant Poison on the main hand, best Deadly Poison on the off hand. **Right-click** to pick any other poison
 
+<p align="center"><img src="media/poison-bar.png" width="86" alt="The poison bar"></p>
+
 ## Settings
 Everything is in one window: `/prov` or the minimap button.
 - **Item order**: your buttons to drag onto your bars, and strongest or weakest first per group
@@ -87,7 +91,7 @@ Everything is in one window: `/prov` or the minimap button.
 
 Options, the bar layout and your own presets are shared by all your characters. Item order, bar items, right-click picks and the raid bar lists are saved per character.
 
-<p align="center"><img src="media/settings-appearance.png" width="330" alt="Item bar settings: appearance"> <img src="media/settings-behaviour.png" width="320" alt="Item bar settings: behaviour"></p>
+<p align="center"><img src="media/settings-appearance.png" width="330" alt="Item bar settings"> <img src="media/settings-raid-bar.png" width="332" alt="Raid bar settings with presets"></p>
 
 | Command | |
 |---|---|
