@@ -461,7 +461,8 @@ local function buildMenu()
     local FONT = fontPath()
     local ar, ag, ab = accent()
     menu = CreateFrame("Frame", "ProvisionsRaidMenu", UIParent)
-    menu:SetFrameStrata("DIALOG")
+    menu:SetFrameStrata("FULLSCREEN_DIALOG") -- above the settings window
+    menu:SetToplevel(true)
     menu:SetClampedToScreen(true)
     menu:EnableMouse(true)
     tinsert(UISpecialFrames, "ProvisionsRaidMenu") -- Escape closes it
@@ -523,6 +524,11 @@ local function showMenu(owner, title, entries, vertical)
         local r = menuRow(i)
         r.text:SetText(e[1])
         r.fn = e[2]
+        r:EnableMouse(not e.header)
+        r.hl:Hide()
+        r.text:ClearAllPoints()
+        r.text:SetPoint("LEFT", e.header and 10 or (e.indent and 20 or 10), 0)
+        if e.header then r.text:SetTextColor(0.55, 0.55, 0.55, 1) else r.text:SetTextColor(1, 1, 1, 1) end
         r:ClearAllPoints()
         r:SetPoint("TOPLEFT", menu, "TOPLEFT", 0, -(26 + (i - 1) * 20))
         r:SetPoint("RIGHT", menu, "RIGHT", 0, 0)
@@ -532,7 +538,8 @@ local function showMenu(owner, title, entries, vertical)
     for i = #entries + 1, #menu.rows do menu.rows[i]:Hide() end
     menu:SetSize(w, 26 + #entries * 20 + 6)
     menu:ClearAllPoints()
-    if vertical then menu:SetPoint("LEFT", owner, "RIGHT", 6, 0)
+    if vertical == "below" then menu:SetPoint("TOP", owner, "BOTTOM", 0, -6)
+    elseif vertical then menu:SetPoint("LEFT", owner, "RIGHT", 6, 0)
     else menu:SetPoint("BOTTOM", owner, "TOP", 0, 6) end
     menu.owner = owner
     menu:Show()
@@ -548,7 +555,7 @@ local function openPicker(owner, ids, current, size, vertical, onPick)
     local ar, ag, ab = accent()
     if not picker then
         picker = CreateFrame("Frame", "ProvisionsStimPicker", UIParent)
-        picker:SetFrameStrata("DIALOG")
+        picker:SetFrameStrata("FULLSCREEN_DIALOG")
         picker:SetClampedToScreen(true)
         picker:EnableMouse(true)
         tinsert(UISpecialFrames, "ProvisionsStimPicker")
@@ -643,19 +650,24 @@ local function openPicker(owner, ids, current, size, vertical, onPick)
 end
 
 local function presetMenu(owner, vertical)
-    local entries = {}
-    for _, p in ipairs(PRESETS) do
-        entries[#entries + 1] = { p.name, function() R.askPreset(p.key) end }
-    end
     local ar, ag, ab = accent()
     local color = string.format("|cff%02x%02x%02x", math.floor(ar * 255 + 0.5), math.floor(ag * 255 + 0.5), math.floor(ab * 255 + 0.5))
-    for _, p in ipairs(R.userPresets()) do
-        local name = p.name
-        entries[#entries + 1] = { color .. name .. "|r  >", function() R.userPresetMenu(owner, name, vertical) end }
+    local entries = { { "Load onto both raid bars:", nil, header = true } }
+    for _, p in ipairs(PRESETS) do
+        entries[#entries + 1] = { p.name .. "  |cff9d9d9d(built in)|r", function() R.askPreset(p.key) end, indent = true }
     end
-    entries[#entries + 1] = { "|cff9d9d9dSave these bars as a preset...|r", function() R.askSave() end }
-    entries[#entries + 1] = { "|cff9d9d9dImport a preset string...|r", function() R.importBox() end }
-    showMenu(owner, "Presets (both raid bars)", entries, vertical)
+    local mine = R.userPresets()
+    if #mine > 0 then
+        entries[#entries + 1] = { "Your presets (load, export, delete):", nil, header = true }
+        for _, p in ipairs(mine) do
+            local name = p.name
+            entries[#entries + 1] = { color .. name .. "|r  >", function() R.userPresetMenu(owner, name, vertical) end, indent = true }
+        end
+    end
+    entries[#entries + 1] = { "More:", nil, header = true }
+    entries[#entries + 1] = { "Save these bars as a preset...", function() R.askSave() end, indent = true }
+    entries[#entries + 1] = { "Import a preset string...", function() R.importBox() end, indent = true }
+    showMenu(owner, "Raid bar presets", entries, vertical)
 end
 R.presetMenu = presetMenu
 
@@ -1894,7 +1906,7 @@ local function textBox(title, hint, text, okText, onOK, readOnly)
         box = CreateFrame("Frame", "ProvisionsPresetBox", UIParent)
         box:SetSize(460, 150)
         box:SetPoint("CENTER", 0, 150)
-        box:SetFrameStrata("DIALOG")
+        box:SetFrameStrata("FULLSCREEN_DIALOG")
         box:SetToplevel(true)
         box:EnableMouse(true)
         box:SetClampedToScreen(true)

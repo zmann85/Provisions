@@ -996,7 +996,7 @@ local function buildPanel()
         -- Load (menu with built-in and your presets), Save, Import
         local btnW = 90
         local buttons = {
-            { "Load", function(self) if NS.raid then NS.raid.presetMenu(self, false) end end },
+            { "Load", function(self) if NS.raid then NS.raid.presetMenu(self, "below") end end },
             { "Save", function() if NS.raid then NS.raid.askSave() end end },
             { "Import", function() if NS.raid then NS.raid.importBox() end end },
         }

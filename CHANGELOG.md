@@ -1,5 +1,8 @@
 # Provisions
 
+## v1.8.1
+- Fix: the presets menu opens on top of the settings window (it was drawn underneath it), and below the Load button there. It's split into clear sections: built-in presets, your presets (with load, export and delete), and save or import.
+
 ## v1.8
 - New for rogues: the poison bar. Two buttons, main hand and off hand, each showing the poison it will use, how many you carry and the time left on that weapon. Click to apply the poison, right-click to pick a different one.
 - Automatic pick: your best Instant Poison on the main hand and your best Deadly Poison on the off hand. A poison you picked yourself falls back to another rank of the same poison when you run out.
