@@ -623,7 +623,7 @@ local OPTIONS = {
     { kind = "raidLock",   label = "Position",          desc = "Unlock to drag the bar and drop new items on it, then lock it to use them. Alt + click unlocks it too." },
     { kind = "raidGrow",   label = "Grow direction",    desc = "Which way the bar grows from where you placed it." },
     { kind = "raidSize",   label = "Icon size",         desc = "Size of the raid bar's icons. Until you move this, it follows the item bar's icon size." },
-    { kind = "raidPreset", label = "Presets",           desc = "Fills this character's raid bar and raid stims bar with a ready-made list. You choose whether to add what's missing or replace your lists." },
+    { kind = "raidPreset", label = "Presets",           desc = "Load fills this character's raid bar and raid stims bar from a preset (add what's missing or replace). Save keeps your current bars as your own preset for all characters; Import takes a string someone shared. Your presets' menu has Export." },
     { header = "RAID STIMS", sub = 2 }, -- second page of the Raid bar tab
     { kind = "stimsShow",  label = "Raid stims bar",    desc = "Fixed slots for fight items: potions (they all share one cooldown), a sapper charge, a bomb and an anti-venom. Right-click a slot to pick its item." },
     { kind = "stimsPotions", label = "Potion slots",    desc = "One is enough for the shared potion cooldown; a second or third keeps other potions one click away." },
@@ -993,15 +993,20 @@ local function buildPanel()
             self:SetHeight(8 + SEG_H + 8 + 16 + 6 + sub:GetStringHeight() + 10)
         end
         elseif opt.kind == "raidPreset" then
-        -- one button per preset
-        local presets = (NS.raid and NS.raid.presets()) or {}
-        local btnW = 120
-        for c, pr in ipairs(presets) do
-            local b = segment(row, pr.short or pr.name)
+        -- Load (menu with built-in and your presets), Save, Import
+        local btnW = 90
+        local buttons = {
+            { "Load", function(self) if NS.raid then NS.raid.presetMenu(self, false) end end },
+            { "Save", function() if NS.raid then NS.raid.askSave() end end },
+            { "Import", function() if NS.raid then NS.raid.importBox() end end },
+        }
+        for c = #buttons, 1, -1 do
+            local def = buttons[c]
+            local b = segment(row, def[1])
             b:SetSize(btnW, SEG_H)
-            b:SetPoint("TOPRIGHT", row, "TOPRIGHT", -(c - 1) * (btnW + 6), -8)
+            b:SetPoint("TOPRIGHT", row, "TOPRIGHT", -(#buttons - c) * (btnW + 6), -8)
             b:SetActive(false)
-            b:SetScript("OnClick", function() if NS.raid then NS.raid.askPreset(pr.key) end end)
+            b:SetScript("OnClick", def[2])
         end
         function row:Refresh()
             sub:SetText(opt.desc)

@@ -647,8 +647,17 @@ local function presetMenu(owner, vertical)
     for _, p in ipairs(PRESETS) do
         entries[#entries + 1] = { p.name, function() R.askPreset(p.key) end }
     end
-    showMenu(owner, "Load a preset (both bars)", entries, vertical)
+    local ar, ag, ab = accent()
+    local color = string.format("|cff%02x%02x%02x", math.floor(ar * 255 + 0.5), math.floor(ag * 255 + 0.5), math.floor(ab * 255 + 0.5))
+    for _, p in ipairs(R.userPresets()) do
+        local name = p.name
+        entries[#entries + 1] = { color .. name .. "|r  >", function() R.userPresetMenu(owner, name, vertical) end }
+    end
+    entries[#entries + 1] = { "|cff9d9d9dSave these bars as a preset...|r", function() R.askSave() end }
+    entries[#entries + 1] = { "|cff9d9d9dImport a preset string...|r", function() R.importBox() end }
+    showMenu(owner, "Presets (both raid bars)", entries, vertical)
 end
+R.presetMenu = presetMenu
 
 ---------------------------------------------------------------- one bar
 local BARS, BAR_LIST = {}, {}
@@ -983,7 +992,7 @@ local function newBar(cfg)
             GameTooltip:AddLine(cfg.addTitle)
             GameTooltip:AddLine("Drag an item from your bags and drop it here.", 0.8, 0.8, 0.8, true)
             GameTooltip:AddLine("Or type /prov " .. cfg.key .. " add and shift-click the item.", 0.8, 0.8, 0.8, true)
-            GameTooltip:AddLine("Right-click: load a preset (e.g. Protection Paladin).", 0.8, 0.8, 0.8, true)
+            GameTooltip:AddLine("Right-click: presets - load, save your own, import or export.", 0.8, 0.8, 0.8, true)
             GameTooltip:Show()
         end)
         add:SetScript("OnLeave", function(self) self.edges:SetColor(1, 1, 1, 0.2); GameTooltip:Hide() end)
@@ -1436,7 +1445,7 @@ local function newBar(cfg)
         if pos < #items then entries[#entries + 1] = { LATER[grow], function() moveItem(id, 1) end } end
         local other = BARS[cfg.other]
         if other and not other.cfg.fixed then entries[#entries + 1] = { "Move to the " .. other.cfg.label, function() sendTo(other, id) end } end
-        entries[#entries + 1] = { "Load a preset...", function() presetMenu(slot, vertical()) end }
+        entries[#entries + 1] = { "Presets...", function() presetMenu(slot, vertical()) end }
         entries[#entries + 1] = { "|cffff6060Remove from the " .. label .. "|r", function() removeItem(id) end }
         showMenu(slot, entryLabel(id), entries, vertical())
     end
@@ -1568,11 +1577,47 @@ local function migrate()
 end
 
 ---------------------------------------------------------------- presets
+-- Built-in presets (PRESETS above) plus your own, saved account-wide in ProvisionsDB.presets so every
+-- character can load them. A preset holds:
+--   raid       = { item ID or "g:<slot>" ... }      raid bar icons, in order
+--   raidOpts   = { [entry] = { pick, offhand, remind } }   (built-ins use opts = { [id] = {...} })
+--   stimPicks  = { ["s:potion1"] = id, ... }       raid stims slot picks
+--   potionSlots = 1..3                              raid stims potion slots (own presets only)
 function R.presets() return PRESETS end
+function R.userPresets()
+    ProvisionsDB = ProvisionsDB or {}
+    ProvisionsDB.presets = ProvisionsDB.presets or {}
+    return ProvisionsDB.presets
+end
+local function trim(s) return ((s or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
+local function builtinNamed(name)
+    local low = trim(name):lower()
+    for _, p in ipairs(PRESETS) do
+        if p.key == low or p.name:lower() == low or (p.short and p.short:lower() == low) then return p end
+    end
+end
+local function userIndex(name)
+    local low = trim(name):lower()
+    for i, p in ipairs(R.userPresets()) do if p.name:lower() == low then return i end end
+end
+function R.findPreset(key)
+    if type(key) ~= "string" or trim(key) == "" then return end
+    local p = builtinNamed(key)
+    if p then return p end
+    local i = userIndex(key)
+    return i and R.userPresets()[i]
+end
+local function summary(p)
+    local stims = 0
+    for _ in pairs(p.stimPicks or {}) do stims = stims + 1 end
+    local text = #(p.raid or {}) .. " raid bar icon(s), " .. stims .. " raid stims pick(s)"
+    if p.potionSlots and p.potionSlots > 1 then text = text .. ", " .. p.potionSlots .. " potion slots" end
+    return text
+end
 
 -- mode "add": append what's missing, keep your lists and order. "replace": the preset becomes your lists.
 function R.applyPreset(key, mode)
-    local p = PRESET_BY_KEY[key]
+    local p = R.findPreset(key)
     if not p then out("no preset called \"" .. tostring(key) .. "\""); return end
     if InCombatLockdown() then out("presets can't be loaded during combat - try again after the fight"); return end
     local added = 0
@@ -1588,23 +1633,35 @@ function R.applyPreset(key, mode)
                 end
                 if requestItem then pcall(requestItem, id) end
             end
+            if p.potionSlots and (mode == "replace" or p.potionSlots > (c.potionSlots or 1)) then
+                c.potionSlots = math.max(1, math.min(3, p.potionSlots))
+            end
         else
         if mode == "replace" then wipe(c.items) end
         if mode == "replace" then wipe(c.opts) end
         local have = {}
         for _, e in ipairs(c.items) do have[e] = true end
         for _, id in ipairs(p[which] or {}) do
-            local entry = entryFor(id) -- items that share a slot land in one icon
-            if not have[entry] and not isFood(id) then
+            local entry
+            if type(id) == "string" then
+                local g = groupKey(id)
+                if g and GROUP_BY_KEY[g] then entry = id end
+            elseif type(id) == "number" and not isFood(id) then
+                entry = entryFor(id) -- items that share a slot land in one icon
+            end
+            if entry and not have[entry] then
                 c.items[#c.items + 1] = entry
                 have[entry] = true
                 added = added + 1
-                if p.opts and p.opts[id] and not c.opts[entry] then
+                local src = (p.raidOpts and p.raidOpts[id]) or (p.opts and p.opts[id])
+                if src and not c.opts[entry] then
                     c.opts[entry] = {}
-                    for k, v in pairs(p.opts[id]) do c.opts[entry][k] = v end
+                    for k, v in pairs(src) do c.opts[entry][k] = v end
                 end
             end
-            if requestItem then pcall(requestItem, id) end
+            if type(id) == "number" and requestItem then pcall(requestItem, id) end
+            local o = p.raidOpts and p.raidOpts[id]
+            if o and o.pick and requestItem then pcall(requestItem, o.pick) end
         end
         end
     end
@@ -1629,11 +1686,323 @@ StaticPopupDialogs["PROVISIONS_RAID_PRESET"] = {
     preferredIndex = 3,
 }
 function R.askPreset(key)
-    local p = PRESET_BY_KEY[key]
+    local p = R.findPreset(key)
     if not p then return end
-    if #BARS.raid.char().items == 0 and #BARS.stims.char().items == 0 then R.applyPreset(key, "add"); return end
-    local dialog = StaticPopup_Show("PROVISIONS_RAID_PRESET", p.name, p.note)
+    if #BARS.raid.char().items == 0 and #BARS.stims.char().items == 0 and not next(BARS.stims.char().opts) then
+        R.applyPreset(key, "add"); return
+    end
+    local dialog = StaticPopup_Show("PROVISIONS_RAID_PRESET", p.name, p.note or summary(p))
     if dialog then dialog.data = key end
+end
+
+---------------------------------------------------------------- your own presets
+-- Save this character's raid bar (icons, slot picks, hand, glow) and raid stims slots as a preset.
+function R.savePreset(name)
+    name = trim(name):gsub("[|\r\n]", "")
+    if name == "" then out("give the preset a name"); return end
+    if #name > 40 then name = name:sub(1, 40) end
+    if builtinNamed(name) then out("\"" .. name .. "\" is a built-in preset - pick another name"); return end
+    local raidC, stimsC = BARS.raid.char(), BARS.stims.char()
+    local p = { name = name, raid = {}, raidOpts = {}, stimPicks = {}, potionSlots = stimsC.potionSlots or 1 }
+    for _, e in ipairs(raidC.items) do
+        p.raid[#p.raid + 1] = e
+        local o = raidC.opts[e]
+        if o then
+            local copy = { pick = o.pick, offhand = o.offhand or nil }
+            if o.remind == false then copy.remind = false end
+            if next(copy) ~= nil then p.raidOpts[e] = copy end
+        end
+    end
+    for entry, o in pairs(stimsC.opts) do
+        if type(entry) == "string" and entry:match("^s:%a+%d?$") and type(o) == "table" and o.pick then
+            p.stimPicks[entry] = o.pick
+        end
+    end
+    if #p.raid == 0 and next(p.stimPicks) == nil then
+        out("your raid bar is empty and no raid stims slot has a pick - nothing to save"); return
+    end
+    local list = R.userPresets()
+    local i = userIndex(name)
+    if i then
+        p.name = list[i].name -- keep how you wrote it first
+        list[i] = p
+        name = p.name
+        out("preset \"" .. name .. "\" updated: " .. summary(p) .. ".")
+    else
+        list[#list + 1] = p
+        out("preset \"" .. name .. "\" saved for all your characters: " .. summary(p) .. ". Right-click + on the raid bar to load or export it.")
+    end
+    return p
+end
+
+function R.deletePreset(name)
+    local i = userIndex(name or "")
+    if not i then out("no preset of yours called \"" .. tostring(name) .. "\""); return end
+    local p = table.remove(R.userPresets(), i)
+    out("preset \"" .. p.name .. "\" deleted")
+end
+
+StaticPopupDialogs["PROVISIONS_RAID_PRESET_DELETE"] = {
+    text = "Delete your preset \"%s\"?\n\nBars it was loaded onto stay as they are.",
+    button1 = "Delete",
+    button2 = "Cancel",
+    OnAccept = function(_, data) R.deletePreset(data) end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    preferredIndex = 3,
+}
+
+-- export string: !PROV1!n=<name>;r=<entries>;s=<stims picks>;k=<potion slots>#<checksum>
+--   entry: item ID or g<slot>, flags /p<pick ID> /o (off hand) /x (glow off). Stims: potion1.13455,sapper.10646
+local EXPORT_TAG = "!PROV1!"
+local STIM_KEYS = { potion1 = true, potion2 = true, potion3 = true, sapper = true, bomb = true, antivenom = true }
+local function checksum(s)
+    local n = 0
+    for i = 1, #s do n = (n * 31 + s:byte(i)) % 1048573 end
+    return string.format("%05x", n)
+end
+local function escName(s)
+    return (s:gsub("[^%w%-%(%)'%.!]", function(ch) return string.format("%%%02X", ch:byte()) end))
+end
+local function unescName(s)
+    return (s:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end))
+end
+
+function R.encodePreset(p)
+    local parts = { "n=" .. escName(p.name or "Preset") }
+    local r = {}
+    for _, e in ipairs(p.raid or {}) do
+        local g = groupKey(e)
+        local tok = g and ("g" .. g) or tostring(e)
+        local o = (p.raidOpts and p.raidOpts[e]) or (p.opts and p.opts[e])
+        if o then
+            if o.pick then tok = tok .. "/p" .. o.pick end
+            if o.offhand then tok = tok .. "/o" end
+            if o.remind == false then tok = tok .. "/x" end
+        end
+        r[#r + 1] = tok
+    end
+    parts[#parts + 1] = "r=" .. table.concat(r, ",")
+    local st = {}
+    for entry, id in pairs(p.stimPicks or {}) do
+        local k = entry:match("^s:(%w+)$")
+        if k and STIM_KEYS[k] then st[#st + 1] = k .. "." .. id end
+    end
+    table.sort(st)
+    parts[#parts + 1] = "s=" .. table.concat(st, ",")
+    if p.potionSlots then parts[#parts + 1] = "k=" .. p.potionSlots end
+    local body = table.concat(parts, ";")
+    return EXPORT_TAG .. body .. "#" .. checksum(body)
+end
+
+-- returns a preset table, or nil and the reason
+function R.decodePreset(str)
+    str = (tostring(str or ""):gsub("%s", ""))
+    local ver = str:match("^!PROV(%d+)!")
+    if not ver then return nil, "that isn't a Provisions preset string" end
+    if ver ~= "1" then return nil, "that preset string is from a newer Provisions version - update Provisions" end
+    local body, sum = str:match("^!PROV1!(.-)#(%x+)$")
+    if not body then return nil, "the string is cut off - copy all of it" end
+    if checksum(body) ~= sum:lower() then return nil, "the string is cut off or was changed - copy all of it" end
+    local p = { raid = {}, raidOpts = {}, stimPicks = {} }
+    local seen = {}
+    for part in body:gmatch("[^;]+") do
+        local k, v = part:match("^(%a)=(.*)$")
+        if k == "n" then
+            p.name = trim(unescName(v)):gsub("[|\r\n]", ""):sub(1, 40)
+        elseif k == "r" then
+            for tok in v:gmatch("[^,]+") do
+                local head, flags = tok:match("^([^/]+)(.*)$")
+                local entry
+                if head and head:sub(1, 1) == "g" then
+                    local g = head:sub(2)
+                    if GROUP_BY_KEY[g] then entry = "g:" .. g end
+                else
+                    local id = tonumber(head)
+                    if id and id > 0 and id < 10000000 and id == math.floor(id) then entry = id end
+                end
+                if entry and not seen[entry] then
+                    seen[entry] = true
+                    p.raid[#p.raid + 1] = entry
+                    local o = {}
+                    for flag in (flags or ""):gmatch("/([^/]+)") do
+                        local pick = tonumber(flag:match("^p(%d+)$") or "")
+                        if pick then o.pick = pick
+                        elseif flag == "o" then o.offhand = true
+                        elseif flag == "x" then o.remind = false end
+                    end
+                    if next(o) ~= nil then p.raidOpts[entry] = o end
+                end
+            end
+        elseif k == "s" then
+            for sk, id in v:gmatch("(%w+)%.(%d+)") do
+                if STIM_KEYS[sk] then p.stimPicks["s:" .. sk] = tonumber(id) end
+            end
+        elseif k == "k" then
+            p.potionSlots = math.max(1, math.min(3, tonumber(v) or 1))
+        end
+    end
+    if #p.raid == 0 and next(p.stimPicks) == nil then return nil, "that preset string is empty" end
+    if not p.name or p.name == "" then p.name = "Imported preset" end
+    return p
+end
+
+-- store an imported preset under a free name (never over a built-in or one of yours)
+local function storeImported(p)
+    local base, name, n = p.name, p.name, 1
+    while builtinNamed(name) or userIndex(name) do
+        n = n + 1
+        name = base .. " (" .. n .. ")"
+    end
+    p.name = name
+    local list = R.userPresets()
+    list[#list + 1] = p
+    return p
+end
+function R.importString(str)
+    local p, err = R.decodePreset(str)
+    if not p then out(err); return nil, err end
+    storeImported(p)
+    out("preset \"" .. p.name .. "\" imported: " .. summary(p) .. ".")
+    R.askPreset(p.name)
+    return p
+end
+
+-- small text window for names and preset strings
+local box
+local function makeButton(parent, text, w)
+    local ar, ag, ab = accent()
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(w or 90, 22)
+    local bg = b:CreateTexture(nil, "ARTWORK")
+    bg:SetPoint("TOPLEFT", 1, -1); bg:SetPoint("BOTTOMRIGHT", -1, 1)
+    bg:SetColorTexture(0.075, 0.113, 0.141, 1)
+    b.edges = addEdges(b, 1, 1, 1, 0.2, "OVERLAY")
+    b.text = b:CreateFontString(nil, "OVERLAY")
+    b.text:SetFont(fontPath(), 12, "")
+    b.text:SetPoint("CENTER")
+    b.text:SetText(text)
+    b:SetScript("OnEnter", function(self) self.edges:SetColor(ar, ag, ab, 1) end)
+    b:SetScript("OnLeave", function(self) self.edges:SetColor(1, 1, 1, 0.2) end)
+    return b
+end
+-- onOK(text) returns true to close; readOnly shows text to copy
+local function textBox(title, hint, text, okText, onOK, readOnly)
+    if not box then
+        local ar, ag, ab = accent()
+        box = CreateFrame("Frame", "ProvisionsPresetBox", UIParent)
+        box:SetSize(460, 150)
+        box:SetPoint("CENTER", 0, 150)
+        box:SetFrameStrata("DIALOG")
+        box:SetToplevel(true)
+        box:EnableMouse(true)
+        box:SetClampedToScreen(true)
+        tinsert(UISpecialFrames, "ProvisionsPresetBox")
+        local bg = box:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints()
+        bg:SetColorTexture(0.077, 0.068, 0.058, 0.97)
+        addEdges(box, 1, 1, 1, 0.2)
+        box.title = box:CreateFontString(nil, "OVERLAY")
+        box.title:SetFont(fontPath(), 14, "")
+        box.title:SetTextColor(ar, ag, ab, 1)
+        box.title:SetPoint("TOPLEFT", 14, -12)
+        box.hint = box:CreateFontString(nil, "OVERLAY")
+        box.hint:SetFont(fontPath(), 12, "")
+        box.hint:SetPoint("TOPLEFT", 14, -34)
+        box.hint:SetWidth(432)
+        box.hint:SetJustifyH("LEFT")
+        box.hint:SetWordWrap(true)
+        local eb = CreateFrame("EditBox", nil, box)
+        eb:SetSize(432, 24)
+        eb:SetPoint("BOTTOMLEFT", 14, 44)
+        eb:SetFont(fontPath(), 12, "")
+        eb:SetTextInsets(6, 6, 0, 0)
+        eb:SetAutoFocus(false)
+        eb:SetMaxLetters(0)
+        local ebg = eb:CreateTexture(nil, "BACKGROUND")
+        ebg:SetAllPoints()
+        ebg:SetColorTexture(0, 0, 0, 0.6)
+        addEdges(eb, 1, 1, 1, 0.2)
+        eb:SetScript("OnEscapePressed", function() box:Hide() end)
+        eb:SetScript("OnEnterPressed", function() box.ok:Click() end)
+        eb:SetScript("OnTextChanged", function(self, user)
+            if user and box.readOnly and self:GetText() ~= box.fixed then
+                self:SetText(box.fixed)
+                self:HighlightText()
+            end
+        end)
+        eb:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+        box.edit = eb
+        box.ok = makeButton(box, "OK")
+        box.ok:SetPoint("BOTTOMRIGHT", box, "BOTTOM", -4, 12)
+        box.ok:SetScript("OnClick", function()
+            if box.onOK then
+                if box.onOK(box.edit:GetText()) then box:Hide() end
+            else box:Hide() end
+        end)
+        box.cancel = makeButton(box, "Cancel")
+        box.cancel:SetPoint("BOTTOMLEFT", box, "BOTTOM", 4, 12)
+        box.cancel:SetScript("OnClick", function() box:Hide() end)
+    end
+    box.title:SetText(title)
+    box.hint:SetText(hint)
+    box.hint:SetTextColor(0.8, 0.8, 0.8, 1)
+    box.onOK, box.readOnly, box.fixed = onOK, readOnly, text
+    box.ok.text:SetText(okText or "OK")
+    box.cancel:SetShown(not readOnly)
+    box.ok:ClearAllPoints()
+    if readOnly then box.ok:SetPoint("BOTTOM", box, "BOTTOM", 0, 12)
+    else box.ok:SetPoint("BOTTOMRIGHT", box, "BOTTOM", -4, 12) end
+    box.edit:SetText(text or "")
+    box:Show()
+    box.edit:SetFocus()
+    box.edit:HighlightText()
+end
+local function boxError(msg)
+    if box then box.hint:SetText(msg); box.hint:SetTextColor(1, 0.4, 0.4, 1) end
+end
+
+function R.askSave(name)
+    textBox("Save as a preset",
+        "Saves this character's raid bar (icons, slot picks, hand, glow) and raid stims slots. Your presets work on all your characters. Using a name you already have updates that preset.",
+        name or "", "Save", function(text)
+            if trim(text) == "" then boxError("Type a name for the preset."); return false end
+            if builtinNamed(text) then boxError("\"" .. trim(text) .. "\" is a built-in preset - pick another name."); return false end
+            return R.savePreset(text) ~= nil
+        end)
+end
+function R.exportBox(p)
+    textBox("Export: " .. p.name,
+        "Press Ctrl+C to copy the string, then share it. Others paste it via Import a preset string (right-click + on the raid bar).",
+        R.encodePreset(p), "Close", nil, true)
+end
+function R.importBox()
+    textBox("Import a preset",
+        "Paste a Provisions preset string (Ctrl+V). It's saved as one of your presets; then you choose whether to load it.",
+        "", "Import", function(text)
+            local p, err = R.decodePreset(text)
+            if not p then boxError(err .. "."); return false end
+            storeImported(p)
+            out("preset \"" .. p.name .. "\" imported: " .. summary(p) .. ".")
+            C_Timer.After(0, function() R.askPreset(p.name) end)
+            return true
+        end)
+end
+
+-- right-click menu for one of your presets
+function R.userPresetMenu(owner, name, vertical)
+    local p = R.findPreset(name)
+    if not p then return end
+    showMenu(owner, p.name, {
+        { "Load...", function() R.askPreset(p.name) end },
+        { "Export string", function() R.exportBox(p) end },
+        { "Update from these bars", function() R.savePreset(p.name) end },
+        { "|cffff6060Delete|r", function()
+            local dialog = StaticPopup_Show("PROVISIONS_RAID_PRESET_DELETE", p.name)
+            if dialog then dialog.data = p.name end
+        end },
+    }, vertical)
 end
 
 ---------------------------------------------------------------- settings (used by the settings window)
@@ -1662,15 +2031,26 @@ function R.slash(which, input)
         if id then B.addItem(id) else out("usage: /prov " .. which .. " add <shift-click an item, or its ID>") end
     elseif cmd == "list" then
         B.list()
-    elseif cmd == "preset" then
-        local key, mode = rest:lower():match("^(%S*)%s*(%S*)")
-        if key == "" then
+    elseif cmd == "preset" or cmd == "presets" then
+        local name, mode = rest:match("^(.-)%s+(%S+)$")
+        if not (mode and mode:lower() == "replace") then name, mode = rest, nil end
+        if name == "" then
             local names = {}
             for _, p in ipairs(PRESETS) do names[#names + 1] = p.key .. " (" .. p.name .. ")" end
+            for _, p in ipairs(R.userPresets()) do names[#names + 1] = p.name end
             out("presets (fill both bars): " .. table.concat(names, ", ") .. ". Usage: /prov raid preset <name> [replace]")
         else
-            R.applyPreset(key, mode == "replace" and "replace" or "add")
+            R.applyPreset(name, mode and "replace" or "add")
         end
+    elseif cmd == "save" then
+        if rest == "" then R.askSave() else R.savePreset(rest) end
+    elseif cmd == "export" then
+        local p = R.findPreset(rest)
+        if p then R.exportBox(p) else out("usage: /prov raid export <preset name>") end
+    elseif cmd == "import" then
+        if rest == "" then R.importBox() else R.importString(rest) end
+    elseif cmd == "delete" then
+        R.deletePreset(rest)
     elseif cmd == "clear" then
         if not changeAllowed(B.cfg.label) then return end
         wipe(B.char().items)
@@ -1678,7 +2058,8 @@ function R.slash(which, input)
         R.refreshAll()
     else
         out("/prov " .. which .. " add <item> = add an item (or drag it onto the bar), /prov " .. which
-            .. " list, /prov " .. which .. " clear, /prov raid preset <name> [replace] = fill both bars")
+            .. " list, /prov " .. which .. " clear, /prov raid preset <name> [replace] = fill both bars,"
+            .. " /prov raid save|export|delete <name>, /prov raid import")
     end
 end
 
